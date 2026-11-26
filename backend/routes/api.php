@@ -43,6 +43,7 @@ Route::get('v1/users/{id}', PublicProfileController::class)
     ->name('public-profile.show');
 
 Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-collections.')->group(function (): void {
+    Route::get('v1/collections', [PublicCollectionController::class, 'discover'])->name('discover');
     Route::get('v1/users/{id}/collections', [PublicCollectionController::class, 'index'])->name('index');
     Route::get('v1/collections/{id}', [PublicCollectionController::class, 'show'])->name('show');
     Route::get('v1/collections/{id}/movies', [PublicCollectionController::class, 'movies'])->name('movies');

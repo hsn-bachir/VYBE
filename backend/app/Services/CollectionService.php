@@ -36,6 +36,15 @@ class CollectionService
         return $this->collectionPage($rows, $includePreviews);
     }
 
+    public function discoverPublic(int $page, int $perPage): array
+    {
+        $rows = $this->publicQuery()
+            ->with(['movies' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id')->limit(3)])
+            ->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage, ['*'], 'page', $page);
+
+        return $this->collectionPage($rows, true);
+    }
+
     public function publicListing(int $userId, int $page, int $perPage): array
     {
         // Reuse M4.1 eligibility and its indistinguishable unavailable response.

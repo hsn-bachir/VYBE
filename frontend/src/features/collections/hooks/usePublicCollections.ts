@@ -1,15 +1,20 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { publicProfileId } from '../../profile/api/publicProfileApi'
-import { publicCollection, publicCollectionMovies, publicCollections, publicPage } from '../api/publicCollectionsApi'
-import type { PublicCollection } from '../types/publicCollection.types'
+import { discoverPublicCollections, publicCollection, publicCollectionMovies, publicCollections, publicPage, publicPerPage } from '../api/publicCollectionsApi'
+import type { PublicCollection, PublicCollectionsResponse } from '../types/publicCollection.types'
 
 export const publicCollectionKeys = {
+  discovery: (page: number, perPage: number) => ['public-collections', 'discovery', page, perPage] as const,
   author: (id: number) => ['public-collections', 'author', id] as const,
   detail: (id: number) => ['public-collections', 'collection', id] as const,
   movies: (id: number, page: number) => ['public-collections', 'collection', id, 'movies', page] as const,
 }
 const policy = { staleTime: 0, gcTime: 0, retry: false, retryOnMount: false, refetchOnMount: 'always', refetchOnWindowFocus: true } as const
 const valid = (id: number, page = 1) => publicProfileId(String(id)) === id && publicPage(String(page)) === page
+export const publicCollectionDiscoveryOptions = (page: number, perPage = 20) => queryOptions({ ...policy,
+  queryKey: publicCollectionKeys.discovery(page, perPage), queryFn: ({ signal }) => discoverPublicCollections(page, perPage, signal),
+  enabled: publicPage(String(page)) === page && publicPerPage(String(perPage)) === perPage,
+})
 export const publicCollectionsOptions = (id: number, page: number) => queryOptions({ ...policy,
   queryKey: [...publicCollectionKeys.author(id), page], queryFn: ({ signal }) => publicCollections(id, page, signal), enabled: valid(id, page),
 })
@@ -21,7 +26,8 @@ export const publicCollectionMoviesOptions = (id: number, page: number) => query
 })
 
 export const publicCreatorFilter = (owner: number) => ({ predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown } }) =>
-  query.queryKey[0] === 'public-collections' && (query.queryKey[1] === 'author' && query.queryKey[2] === owner
+  query.queryKey[0] === 'public-collections' && (query.queryKey[1] === 'discovery' && (!query.state.data || (query.state.data as PublicCollectionsResponse).data.some(collection => collection.creator.id === owner))
+    || query.queryKey[1] === 'author' && query.queryKey[2] === owner
     || query.queryKey[1] === 'collection' && query.queryKey.length === 3 && (query.state.data as PublicCollection | undefined)?.creator?.id === owner),
 })
 
@@ -29,7 +35,7 @@ export const publicCreatorFilter = (owner: number) => ({ predicate: (query: { qu
 // an observer rendering its old result. Cancellation prevents late responses restoring it.
 export async function refreshPublicCollections(client: QueryClient, owner: number, id: number | undefined, isCurrent: () => boolean) {
   const filter = { predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === 'public-collections'
-    && (query.queryKey[1] === 'author' && query.queryKey[2] === owner || id !== undefined && query.queryKey[1] === 'collection' && query.queryKey[2] === id) }
+    && (query.queryKey[1] === 'discovery' || query.queryKey[1] === 'author' && query.queryKey[2] === owner || id !== undefined && query.queryKey[1] === 'collection' && query.queryKey[2] === id) }
   await client.cancelQueries(filter)
   if (!isCurrent()) return false
   client.removeQueries({ ...filter, type: 'inactive' })

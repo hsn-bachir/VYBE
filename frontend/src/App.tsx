@@ -27,6 +27,7 @@ const PasswordResetPage = lazy(() => import('./features/auth/pages/PasswordReset
 const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'))
 const PublicProfilePage = lazy(() => import('./features/profile/pages/PublicProfilePage'))
 const PublicCollectionPage = lazy(() => import('./features/collections/pages/PublicCollectionPage'))
+const PublicCollectionsDiscoveryPage = lazy(() => import('./features/collections/pages/PublicCollectionsDiscoveryPage'))
 const AdminPage = lazy(() => import('./features/admin/pages/AdminPage'))
 const AdminMovieInsightsPage = lazy(() => import('./features/admin/pages/AdminMovieInsightsPage'))
 const AdminMoviesPage = lazy(() => import('./features/admin/pages/AdminMoviesPage'))
@@ -48,6 +49,7 @@ export default function App() {
       <Route index element={<PopularMoviesPage />} />
       <Route path="/discover" element={<DiscoverPage />} />
       <Route path="/users/:id" element={<Suspense fallback={<VybeLoader label="Opening public profile…" />}><PublicProfilePage /></Suspense>} />
+      <Route path="/collections" element={<Suspense fallback={<VybeLoader label="Discovering collections…" />}><PublicCollectionsDiscoveryPage /></Suspense>} />
       <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>

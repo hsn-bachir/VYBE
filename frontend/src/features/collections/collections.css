@@ -12,6 +12,9 @@
 .collection-form select { width: 100%; min-height: 44px; padding: .75rem; border: 1px solid var(--color-border); border-radius: 8px; color: var(--color-foreground); background: var(--color-surface); }
 .collection-section-heading p { color: var(--color-muted); font-size: .9rem; }
 .collection-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; list-style: none; padding: 0; }
+.collection-card-creator { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: 0 1.25rem 1.25rem; }
+.collection-card-creator > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.collection-card-creator .user-avatar { flex-shrink: 0; }
 .collection-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); overflow: hidden; transition: border-color var(--motion-card), transform var(--motion-card) var(--motion-ease); }
 .collection-card:hover { border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); transform: translateY(-3px); }
 .collection-card-link { display: block; padding: 0 1.25rem 1.15rem; flex: 1; color: var(--color-foreground); }
