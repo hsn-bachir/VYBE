@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Review;
 use App\Models\User;
+use App\Observers\ReviewSentimentObserver;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Review::observe(ReviewSentimentObserver::class);
         ResetPassword::createUrlUsing(fn (User $user, string $token) => rtrim(config('app.frontend_url'), '/')
             .'/password/reset#email='.rawurlencode($user->email).'&token='.rawurlencode($token));
         Gate::define('admin.read', fn (User $user) => $user->canAccessAccount() && $user->canAdminister());
@@ -68,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(20)->by('verification-link:'.$request->ip()));
         RateLimiter::for('library-read', fn (Request $request) => Limit::perMinute(120)->by('library-read:'.$request->user()->getKey()));
         RateLimiter::for('library-write', fn (Request $request) => Limit::perMinute(60)->by('library-write:'.$request->user()->getKey()));
+        RateLimiter::for('sentiment-consent', fn (Request $request) => [
+            Limit::perHour(10)->by('sentiment-consent:user:'.$request->user()->getKey()),
+            Limit::perHour(20)->by('sentiment-consent:ip:'.$request->ip()),
+        ]);
         RateLimiter::for('community-read', fn (Request $request) => Limit::perMinute(120)->by('community-read:'.$request->ip()));
         RateLimiter::for('review-report', fn (Request $request) => [
             Limit::perHour(5)->by('review-report:user:'.$request->user()->getKey()),

@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\ReviewSentimentController;
 use App\Http\Controllers\Api\V1\WeatherSuggestionController;
 use App\Http\Middleware\EnsureAccountAccess;
 use App\Http\Middleware\EnsureActiveAccount;
@@ -36,6 +37,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 Route::prefix('v1/movies')->group(function (): void {
     Route::get('{tmdb_id}/ratings', [RatingController::class, 'statistics'])->middleware('throttle:community-read');
     Route::get('{tmdb_id}/reviews', [ReviewController::class, 'index'])->middleware('throttle:community-read', PreventAuthCaching::class);
+    Route::get('{tmdb_id}/sentiment', [ReviewSentimentController::class, 'summary'])->middleware('throttle:community-read');
     Route::get('popular', [MovieController::class, 'popular']);
     Route::get('discover', [MovieController::class, 'discover']);
     Route::get('search', [MovieController::class, 'search']);
@@ -89,6 +91,9 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('movies/{tmdb_id}/library-state', [LibraryController::class, 'state'])->middleware('throttle:library-read');
         Route::get('ratings/{tmdb_id}', [RatingController::class, 'show'])->middleware('throttle:library-read');
         Route::get('reviews/{tmdb_id}', [ReviewController::class, 'own'])->middleware('throttle:library-read');
+        Route::get('reviews/{tmdb_id}/sentiment', [ReviewSentimentController::class, 'own'])->middleware('throttle:library-read');
+        Route::post('reviews/{tmdb_id}/sentiment-consent', [ReviewSentimentController::class, 'consent'])
+            ->middleware(['throttle:sentiment-consent', EnsureActiveAccount::class]);
         Route::get('profile', [ProfileController::class, 'show'])->middleware('throttle:library-read');
         Route::patch('profile', [ProfileController::class, 'update'])->middleware('throttle:library-write');
         Route::post('profile/avatar', [ProfileController::class, 'upload'])->middleware(['throttle:library-write', 'throttle:avatar-upload']);
