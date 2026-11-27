@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
 use App\Http\Controllers\Api\V1\MovieController;
+use App\Http\Controllers\Api\V1\NearbyCinemaController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\RatingController;
@@ -78,6 +79,8 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
         Route::get('weather/cities', [WeatherSuggestionController::class, 'cities'])->middleware('throttle:library-read');
         Route::get('weather/suggestions', [WeatherSuggestionController::class, 'suggestions'])->middleware('throttle:library-read');
+        Route::get('cinemas', [NearbyCinemaController::class, 'index'])->middleware('throttle:library-read');
+        Route::get('cinemas/map', [NearbyCinemaController::class, 'map'])->middleware('throttle:library-read');
         foreach (['watchlist', 'watched'] as $library) {
             Route::get($library, [LibraryController::class, 'index'])->defaults('library', $library)->middleware('throttle:library-read');
             Route::post($library, [LibraryController::class, 'store'])->defaults('library', $library)->middleware('throttle:library-write');
