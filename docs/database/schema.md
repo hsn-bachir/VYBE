@@ -1,5 +1,26 @@
 # Milestone 1 database schema and ownership
 
+## M4.6 activity privacy backend foundation (deployment pending)
+
+Core-only additive migration `2026_11_27_000001_create_activity_sharing_tables.php` introduces:
+
+| Table | Columns and constraints |
+| --- | --- |
+| `user_activity_settings` | `user_id` BIGINT PK/FK to users, cascade on actual deletion; non-null `share_reviews`, `share_ratings`, `share_collections` booleans DEFAULT false; nullable framework `created_at`, `updated_at` timestamps |
+| `social_activities` | `id` BIGINT generated PK; non-null `user_id` FK to users, cascade on actual deletion; non-null `kind` enum/CHECK in `review`, `rating`, `collection`; non-null BIGINT `source_id`; non-null server-default `occurred_at` timestamp |
+
+SQLite uses its native integer PK representation, PostgreSQL BIGINT and MySQL unsigned BIGINT, matching existing source PK conventions. Reviews, movie_ratings and collections use generated BIGINT IDs. `source_id` is a logical polymorphic reference, not a cross-table or cross-service FK; later writers/readers must enforce source ownership and live eligibility. No copied review body, rating, movie/collection metadata or user information is stored. No activity `updated_at`, consent epoch, counters, historical settings or backfill.
+
+Settings PK enforces at most one row per user; a missing row means all categories disabled. Read does not insert. Activity unique index `social_activities_kind_source_id_unique` enforces one current entry per `(kind, source_id)`, independent of actor; same numeric source IDs in different kinds are distinct. `social_activities_user_id_id_index` on `(user_id, id)` supports actor-scoped future queries and actor/category purge through its leading user column. MySQL may supply its implicit FK index; no speculative additional index is added.
+
+Laravel enum abstraction enforces kind through SQLite/PostgreSQL CHECK and MySQL native enum under existing strict SQL mode. Kind has no FK, so its constraint does not encounter the cascading-FK/CHECK conflict from M4.4. Both user FKs cascade only on actual user deletion; temporary ineligibility leaves rows intact.
+
+Explicit category disabling atomically updates preferences and deletes only the actor's selected category rows under the actor user-row lock, with bounded transaction retries. Source records, reports and audits are retained. Enabling creates no activity and cannot resurrect revoked rows. Future transactional source writers must use that same user-row lock before reading consent and recording. Future public/feed readers must SQL-filter actor/source eligibility on every read.
+
+Explicit sharing is approved for followers' feed **and everyone/guests on public-profile activity**; future controls must disclose this public audience. This schema is only the privacy backend foundation: no recording, feed, public activity/review endpoint or frontend controls are implemented. See [privacy contract](../api/social-contracts.md#m46-activity-privacy-backend-foundation).
+
+Deploy this migration to the verified Core database before dependent endpoints, with a backup and role/engine checks. No Catalog migration or configuration change. No development/shared migration was run in this task. Down drops `social_activities` before `user_activity_settings`, leaving preexisting data intact but removing consent/index data; do not use rollback as a data-preserving production undo. Disposable-engine validation and remaining gates are recorded in the linked contract.
+
 ## M4.4 follow graph addition (backend implementation; deployment pending)
 
 Core migration `2026_11_26_000001_create_user_follows_table.php` adds only `user_follows`: BIGINT primary key `id`, non-null `follower_id` and `followed_id` referencing Core users with cascade deletion, and non-null server-assigned `created_at`. There is no `updated_at`, cached counter, relationship status, backfill or Catalog reference. Existing users, collections and memberships are untouched.

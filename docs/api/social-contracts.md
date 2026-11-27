@@ -1,6 +1,6 @@
 # M4 social contracts
 
-**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.5 and later features are not implemented. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
+**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.6 activity privacy backend foundation is implemented and verified separately below; M4.5 recording/feed, frontend privacy controls and public-profile activity/reviews remain unimplemented. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
 
 ## Ownership and compatibility
 
@@ -309,6 +309,84 @@ php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit tests/Featu
 
 The full-suite command above used SQLite only; the two focused commands also ran on the independent MySQL target. Trigger metadata/concurrency checks used guarded temporary scripts outside Git. Previously recorded PostgreSQL evidence is retained without an unnecessary rerun. Browser access was not retried during this final checkpoint pass: the resumed audit's exact host-unavailable result and manual checklist above remain outstanding. M4.4 is ready for developer review/local checkpoint; cross-user/browser acceptance, full CI and team review remain open for the combined social delivery.
 
+## M4.6 activity privacy backend foundation
+
+**Implemented backend slice (2026-11-27), PDF item 9; not full M4.6 acceptance.** Started from clean `feature/m4-social-discovery` at M4.4 checkpoint `25c7e0b`, preserving M4.3 `1521f0e` and the PR #41 foundation. This remains part of the combined M4.3-M4.7 delivery. No frontend, source-operation recording, feed, public-profile activity or public-profile review endpoint is introduced.
+
+### Approved audience and consent
+
+All three categories default to disabled: review activity, rating activity and public collection publication activity. Explicitly shared future activity is intended for **followers' Following Activity feed AND everyone, including signed-out visitors, on the actor's public-profile activity section**. Future controls must clearly disclose this public audience before enabling sharing. Following grants no private-content permission.
+
+Enabling applies only to future qualifying actions and inserts no activity. There is no historical backfill. Explicitly disabling a category permanently deletes that actor/category's current activity-index rows, including inconsistent residual rows when the setting is already false. Re-enabling cannot restore an earlier consent period. Original reviews, ratings, collections, membership, aggregates, reports and administrative audits remain untouched. Disabling review activity does not hide movie-page reviews; disabling collection activity does not change collection visibility.
+
+Temporary restriction/ineligibility does not itself purge consent or activity. Every future public/feed query must exclude ineligible actors and unavailable/ineligible sources in SQL on every read. Activity preferences are not a substitute for source visibility/ownership checks.
+
+### Own-account API
+
+`GET /api/v1/me/activity-privacy` is body-free, accepts no query parameters and returns missing-row defaults without creating a row. `PATCH` at the same URL requires a nonempty JSON object containing a subset of `share_reviews`, `share_ratings`, `share_collections`, with **strict JSON booleans only**. Omitted fields retain their values. Unknown fields, IDs, timestamps, query parameters, empty updates, malformed/non-object JSON, non-JSON formats, null, strings and numeric substitutes return 422.
+
+Both return the complete confirmed projection, with no owner identifiers or private account fields:
+
+```json
+{"data":{"share_reviews":false,"share_ratings":false,"share_collections":false,"can_enable_sharing":true}}
+```
+
+| Actor | GET | PATCH false values | PATCH containing any true |
+| --- | --- | --- | --- |
+| Verified active, no pending invitation | Allowed; capability true | Allowed | Allowed |
+| Verified restricted, no pending invitation | Allowed; capability false | Allowed | 403 `ACCOUNT_RESTRICTED`, even redundant true; no partial writes |
+| Unverified / invitation-pending | 403 | 403 | 403 |
+| Banned / deactivated | 403, existing `ACCOUNT_BANNED` / `ACCOUNT_DEACTIVATED` | 403 | 403 |
+| Guest | 401 | 401 | 401 |
+
+Roles do not bypass these rules. Owner comes only from the existing Sanctum session. The current actor is reloaded for capability reads; updates recheck current access, verification/invitation and enable permission under lock. Existing `/me` session/CSRF/access/verification infrastructure is retained. Named routes are `activity-privacy.show` and `activity-privacy.update`; GET uses shared `library-read`, PATCH shared `library-write`. All success/error responses are `Cache-Control: no-store, private`; JSON 419/422/429 and Retry-After are preserved. Unexpected errors are sanitized by exception handling extended only to the new named routes.
+
+### Storage and atomic revocation
+
+Migration `2026_11_27_000001_create_activity_sharing_tables.php` adds `user_activity_settings` and `social_activities`; see [schema](../database/schema.md#m46-activity-privacy-backend-foundation-deployment-pending). No old migration, source schema or runtime configuration changes. Settings have one PK/FK `user_id`, three non-null false-default booleans and timestamps. Activity has only `id`, `user_id`, allowlisted `kind`, logical `source_id` and server-default `occurred_at`, with unique `(kind, source_id)` and index `(user_id, id)`. This is a coalesced current index, not immutable history. There are no copied content/identity fields, source-specific FKs, consent epochs or cached counters.
+
+`ActivityPrivacyService::update` uses one short transaction with three bounded attempts and the existing `AccountAccess::lock` user-row convention. It loads/initializes own settings, applies supplied allowlisted fields, saves, then deletes matching `user_id AND kind IN (...)` rows using the fixed review/rating/collection mapping. Settings and purge commit or roll back together. Enabling never inserts activities. No source service is modified.
+
+**Required future writer contract:** every source-operation recording path must acquire the same actor user-row lock **before reading consent and inserting/replacing an index row**, in the same transaction as the qualifying source operation. It must enforce exact kind/source ownership and current source eligibility. Do not use historical created/updated timestamps as consent evidence. No writer exists in this slice, so the recording-versus-revocation race is not yet verified.
+
+### Deployment and remaining gates
+
+**Verification (2026-11-27):** 82 new privacy/migration cases cover all eight preference combinations, exact projection/read-without-insert, strict request validation, session/account/role isolation, current-state checks, scoped purge/source/report/audit preservation, repeat false/no resurrection, injected post-insert/update/delete rollback, CSRF, shared throttles/Retry-After, sanitized errors, two-query service reads, no provider HTTP and migration constraints/up/down/reapplication. The final focused run includes those 82 plus 117 existing follow/profile/collection/discovery regressions:
+
+| Target | Actual final result |
+| --- | --- |
+| SQLite `:memory:` focused | 199 passed, 2,842 assertions |
+| PostgreSQL 18.7 disposable focused | 199 passed, 2,842 assertions |
+| MySQL 8.4.13 disposable focused | 199 passed, 2,842 assertions |
+| Full ordinary Core SQLite | 733 passed, two opt-in live Firebase skipped; 735 total, 7,571 assertions, zero failures |
+
+On **each** PostgreSQL/MySQL target, independent processes passed six scenarios x three iterations (36 workers): first-time disjoint preference creation, partial updates preserving another enabled category, repeated disable/purge, and racing enable with restricted/banned/deactivated status updates. Tests verify serialized outcomes and subsequent enable denial; they are bounded probes, not exhaustive stress/recording-race evidence. Afterward, EXPLAIN of an equivalent actor/category SELECT predicate over 3,000 synthetic activities/100 actors chose `social_activities_user_id_id_index` on each engine. This justifies retaining the proposed leading-user index for now, not a production latency or large-account benchmark; production-like purge/write plans and feed query plans remain future acceptance work.
+
+All network-engine targets used fresh official cached images, random loopback ports, generated process-only test passwords, tmpfs storage and no development volumes. MySQL used binary logging off, as in the existing follow harness; full engine CI and binary-logged deployment/role validation remain open. Every task-owned test container was removed; no persistent test volume was created. No Firebase/Catalog/TMDB request was made by the new tests or probes.
+
+Commands from `backend`, only after verifying the disposable target (testing environment, SQLite memory or explicitly opted-in loopback `vybe_m46_test`, empty DB URL, array cache/session/mail, sync queue; no cached production configuration):
+
+```powershell
+# SQLite; add -d extension=pdo_pgsql for the disposable PostgreSQL target.
+php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit tests/Feature/ActivityPrivacyTest.php tests/Feature/ActivityMigrationTest.php tests/Feature/FollowsTest.php tests/Feature/UserFollowMigrationTest.php tests/Feature/PublicProfileTest.php tests/Feature/PublicCollectionsTest.php tests/Feature/PublicCollectionDiscoveryTest.php
+# Full suite used SQLite :memory: only, with ordinary application time.
+php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit
+php vendor/bin/pint --test app/Http/Controllers/Api/V1/ActivityPrivacyController.php app/Http/Requests/Activity app/Http/Resources/ActivityPrivacyResource.php app/Models/ActivityPrivacySetting.php app/Models/SocialActivity.php app/Services/ActivityPrivacyService.php database/migrations/2026_11_27_000001_create_activity_sharing_tables.php tests/Feature/ActivityPrivacyTest.php tests/Feature/ActivityMigrationTest.php routes/api.php
+```
+
+Targeted Pint and all 12 changed/new PHP syntax checks passed. `bootstrap/app.php` retains the same five pre-existing Pint categories as an independently checked HEAD copy; no unrelated formatting was applied. Its two edited conditions only extend existing safe exception behavior to `activity-privacy.*`. Git whitespace checks passed. Temporary guarded engine/probe scripts outside Git supplied independent-worker and EXPLAIN evidence; they are not new application dependencies or production test hooks.
+
+Deploy the additive migration before enabling the dependent Core endpoints, after verifying the actual Core connection, backup and intended deployment role. Do not migrate Catalog. No environment/dependency changes or historical backfill are needed. SQLite/PostgreSQL use the schema enum abstraction's CHECK; MySQL uses native enum with the application's existing strict SQL mode. The kind constraint does not reference the cascading user FK, avoiding the earlier MySQL self-follow CHECK restriction. Rollback drops activities before settings and destroys only these tables' data; prefer a forward fix after real consent/activity exists.
+
+For a later authorized deployment, from `backend` on the independently verified Core connection (not executed against development here):
+
+```powershell
+php artisan migrate:status
+php artisan migrate --path=database/migrations/2026_11_27_000001_create_activity_sharing_tables.php --force
+```
+
+The migration was exercised **only on independent disposable test databases** in this task, not development/Neon/shared/production. Development containers and volumes remain untouched. Feed/recording, frontend public-audience consent controls, profile activity/reviews, full engine CI, deployed session/provider checks and M4.7 integrated acceptance remain outstanding. Frontend was unchanged and its previously reported 358-test baseline was not rerun; no browser acceptance is claimed for this backend-only slice.
+
 ## Future M4 direction
 
 | Phase | Direction; not an implemented contract |
@@ -316,9 +394,9 @@ The full-suite command above used SQLite only; the two focused commands also ran
 | M4.2 remaining acceptance | Backend/frontend and developer-applied local migration are implemented, with developer-reported manual local acceptance. Agent browser/responsive evidence and team review/CI remain. |
 | M4.3 public discovery | Minimal automatic discovery is implemented with developer-confirmed manual acceptance; agent browser geometry, representative index evaluation and team review remain pending. No search, trending or filters. |
 | M4.4 follows | Backend/frontend and local migration are implemented under the approved public graph policy. Disposable SQLite/PostgreSQL/MySQL evidence is recorded above. Full engine CI, binary-logged deployment validation, manual cross-user/browser acceptance and team review remain pending. M4.4 is a local checkpoint within the combined M4.3–M4.7 social PR. |
-| M4.5-M4.6 feed/privacy | Investigate a derived feed first. Enforce controls before exposure, explicit consent/publication boundaries and no automatic backfill of private history. Preserve source moderation/deletion behavior. Add activity persistence only if accepted semantics require it. |
+| M4.5-M4.6 feed/privacy | M4.6 backend foundation implemented: own settings and atomic category purge; approved public audience is followers feed AND everyone/guests on public-profile activity. Recording/feed, frontend controls and public-profile activity/reviews remain future work; no backfill. |
 | M4.7 acceptance | Verify regression, privacy/security and responsive browser journeys incrementally; final integrated acceptance covers objectives 8 and 9. |
 
-Deferred decisions: collection/follow target eligibility and graph exposure; exact withdrawal operations; public collection/review pagination; publication/republication and consent timestamps; rating edits and repeated-event semantics; feed schema/cursor/indexes; blocking and retention effects. These must be settled before their surfaces ship, without delaying the approved minimal M4.1 identity slice. Existing review behavior is not silently redefined.
+Remaining future decisions: qualifying publication/republication and rating/review edit semantics; feed/profile-activity cursor, DTO and query details; public-profile review pagination; blocking and retention effects. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
 
 No M4.1 schema/deployment change is required. Later additive migrations must preserve existing data and database compatibility, default private, and precede dependent Core/frontend releases. No cross-database relationships. Verify current Azure mapping before assigning IDs; historical #57 / S08-01 is not evidence of the current board state.

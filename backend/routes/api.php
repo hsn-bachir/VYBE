@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActivityPrivacyController;
 use App\Http\Controllers\Api\V1\AdminAnalyticsController;
 use App\Http\Controllers\Api\V1\AdminMovieInsightsController;
 use App\Http\Controllers\Api\V1\AdminMoviesController;
@@ -123,6 +124,8 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');
         Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
+        Route::get('activity-privacy', [ActivityPrivacyController::class, 'show'])->middleware('throttle:library-read')->name('activity-privacy.show');
+        Route::patch('activity-privacy', [ActivityPrivacyController::class, 'update'])->middleware('throttle:library-write')->name('activity-privacy.update');
         Route::put('following/{id}', [FollowController::class, 'put'])->middleware(['throttle:library-write', EnsureActiveAccount::class])->name('follows.put');
         Route::delete('following/{id}', [FollowController::class, 'destroy'])->middleware('throttle:library-write')->name('follows.destroy');
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
