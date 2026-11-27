@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class CollectionService
 {
-    public function __construct(private LibraryMetadata $metadata, private MovieCatalogClient $catalog) {}
+    public function __construct(private LibraryMetadata $metadata, private MovieCatalogClient $catalog, private ActivityService $activities) {}
 
     public function owned(User $user, int $id): Collection
     {
@@ -118,7 +118,12 @@ class CollectionService
                 $this->guardPublicContribution($current);
             }
 
-            return $user->collections()->create($values)->loadCount('movies');
+            $collection = $user->collections()->create($values);
+            if ($collection->visibility === Collection::PUBLIC) {
+                $this->activities->record($current, $collection);
+            }
+
+            return $collection->loadCount('movies');
         }, 3);
     }
 
@@ -134,18 +139,27 @@ class CollectionService
                 || ($collection->visibility === Collection::PUBLIC && array_intersect_key($values, array_flip(['name', 'description'])) !== [])) {
                 $this->guardPublicContribution($current);
             }
+            $previousVisibility = $collection->visibility;
             $collection->update($values);
+            if ($previousVisibility !== $collection->visibility) {
+                if ($collection->visibility === Collection::PUBLIC) {
+                    $this->activities->record($current, $collection);
+                } else {
+                    $this->activities->remove($current, $collection);
+                }
+            }
 
             return $collection->loadCount('movies');
-        });
+        }, 3);
     }
 
     public function delete(User $user, int $id): void
     {
         DB::transaction(function () use ($user, $id): void {
-            AccountAccess::lock($user);
+            $current = AccountAccess::lock($user);
             $collection = $user->collections()->whereKey($id)->lockForUpdate()->first() ?? abort(404, 'Not found.');
             abort_if($collection->system_key !== null, 403, 'Built-in collections cannot be deleted.');
+            $this->activities->remove($current, $collection);
             $collection->delete();
         }, 3);
     }

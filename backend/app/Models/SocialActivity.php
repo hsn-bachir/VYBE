@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SocialActivity extends Model
 {
+    public const PRIVACY_SETTINGS = ['review' => 'share_reviews', 'rating' => 'share_ratings', 'collection' => 'share_collections'];
+
     public $timestamps = false;
 
     protected $fillable = ['kind', 'source_id', 'occurred_at'];

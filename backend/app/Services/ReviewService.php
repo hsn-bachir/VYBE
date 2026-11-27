@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class ReviewService
 {
-    public function __construct(private LibraryMetadata $metadata) {}
+    public function __construct(private LibraryMetadata $metadata, private ActivityService $activities) {}
 
     public function listing(int $movie, int $page, int $perPage): array
     {
@@ -34,8 +34,11 @@ class ReviewService
         $this->metadata->confirm($movie);
         try {
             return DB::transaction(function () use ($user, $movie, $values): Review {
-                AccountAccess::lock($user, true);
-                return $user->reviews()->create(['tmdb_id' => $movie] + $values + ['contains_spoilers' => false])->load('user:id,username,avatar_url');
+                $current = AccountAccess::lock($user, true);
+                $review = $user->reviews()->create(['tmdb_id' => $movie] + $values + ['contains_spoilers' => false]);
+                $this->activities->record($current, $review);
+
+                return $review->load('user:id,username,avatar_url');
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw new ReviewExists;
@@ -56,8 +59,10 @@ class ReviewService
     public function delete(User $user, int $movie, int $id): void
     {
         DB::transaction(function () use ($user, $movie, $id): void {
-            AccountAccess::lock($user);
-            $user->reviews()->where('tmdb_id', $movie)->whereKey($id)->lockForUpdate()->firstOrFail()->delete();
+            $current = AccountAccess::lock($user);
+            $review = $user->reviews()->where('tmdb_id', $movie)->whereKey($id)->lockForUpdate()->firstOrFail();
+            $this->activities->remove($current, $review);
+            $review->delete();
         }, 3);
     }
 }

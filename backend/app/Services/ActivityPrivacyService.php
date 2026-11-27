@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 
 class ActivityPrivacyService
 {
-    private const KINDS = ['share_reviews' => 'review', 'share_ratings' => 'rating', 'share_collections' => 'collection'];
-
     private function verifiedActor(User $actor): void
     {
         abort_unless($actor->hasVerifiedEmail() && ! $actor->invitation_pending, 403, 'Your account is not verified.');
@@ -46,7 +44,7 @@ class ActivityPrivacyService
             $settings = ActivityPrivacySetting::query()->find($current->id) ?? new ActivityPrivacySetting;
             $settings->user_id = $current->id;
             $disabled = [];
-            foreach (self::KINDS as $field => $kind) {
+            foreach (SocialActivity::PRIVACY_SETTINGS as $kind => $field) {
                 if (array_key_exists($field, $preferences)) {
                     $settings->{$field} = $preferences[$field];
                     if ($preferences[$field] === false) {
