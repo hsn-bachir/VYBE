@@ -6,6 +6,7 @@ import { publicProfileId } from '../../profile/api/publicProfileApi'
 import { publicPage, publicPerPage } from '../../collections/api/publicCollectionsApi'
 import { changeFollow, readFollowCounts, readFollowPage, readFollowRelationship } from '../api/followsApi'
 import type { FollowDirection, FollowPage } from '../types/follow.types'
+import { refreshActivity } from '../../activity/hooks/activityCache'
 
 export const followKeys = {
   counts: (id: number) => ['public-follows', 'counts', id] as const,
@@ -38,7 +39,8 @@ export function refreshFollowEligibility(client: QueryClient, current: () => boo
   // A hidden/restored member can affect totals and page boundaries even if absent from cached rows.
   return reset(client, { predicate: query => query.queryKey[0] === 'public-follows' || query.queryKey[0] === 'me' && query.queryKey[2] === 'following' }, current)
 }
-export function synchronizeFollows(client: QueryClient, viewer: number, id: number, current: () => boolean) {
+export async function synchronizeFollows(client: QueryClient, viewer: number, id: number, current: () => boolean) {
+  if (!await refreshActivity(client, current)) return false
   return reset(client, { predicate: ({ queryKey: key }) => key[0] === 'public-follows' && (key[1] === 'counts' && [viewer, id].includes(Number(key[2]))
     || key[1] === 'followers' && key[2] === id || key[1] === 'following' && key[2] === viewer)
     || key[0] === 'me' && key[1] === viewer && key[2] === 'following' && key[3] === id }, current)

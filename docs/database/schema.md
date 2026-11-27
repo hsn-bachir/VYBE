@@ -1,6 +1,8 @@
 # Milestone 1 database schema and ownership
 
-## M4.6 activity privacy backend foundation (deployment pending)
+## M4.6 activity privacy backend foundation (local migration applied; other deployments pending)
+
+**Local runtime update (2026-11-27):** developer reports the existing activity-sharing migration applied to Core PostgreSQL `127.0.0.1:55435` / `vybe_core` in 88.33 ms, with direct checks of defaults, PK/FKs/cascades, kind CHECK, unique source and actor index, and both new tables initially empty. Agent read-only target/connection verification and `migrate:status` independently confirmed **batch 4, Ran**, and both tables present; no migration was repeated. Backup completion and before/after source-table counts were not evidenced. Historical no-agent-migration/pending-deployment statements below describe the original backend checkpoints; other deployments still need independent target/backup/role checks. Frontend integration adds no schema change. See [frontend audit and manual acceptance](../api/social-contracts.md#m45-m46-frontend-integration-and-final-audit).
 
 Core-only additive migration `2026_11_27_000001_create_activity_sharing_tables.php` introduces:
 

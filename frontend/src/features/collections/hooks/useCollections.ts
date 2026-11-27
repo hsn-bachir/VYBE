@@ -6,6 +6,7 @@ import { changeCollection, collectionDetails, collectionMovies, collectionsPage 
 import type { Collection, CollectionOperation, CollectionsResponse } from '../types/collection.types'
 import { refreshRecommendations } from '../../recommendations/recommendations'
 import { refreshPublicCollections } from './usePublicCollections'
+import { refreshActivity } from '../../activity/hooks/activityCache'
 
 export const collectionKeys = {
   lists: (owner: number) => [...libraryKeys.owner(owner), 'collections'] as const,
@@ -45,6 +46,7 @@ export const customCollectionMembershipOptions = (client: QueryClient, owner: nu
 export async function synchronizeCollections(client: ReturnType<typeof useQueryClient>, owner: number, operation: CollectionOperation, result: Collection | null) {
   const current = () => client.getQueryData<User | null>(authKey)?.id === owner
   if (!current()) return false
+  if (!await refreshActivity(client, current, owner)) return false
   if (!await refreshPublicCollections(client, owner, operation.action === 'create' ? result?.id : operation.id, current)) return false
   void refreshRecommendations(client, owner, operation.action === 'membership' && operation.add ? operation.tmdbId : undefined)
   await client.cancelQueries({ queryKey: collectionKeys.lists(owner) })

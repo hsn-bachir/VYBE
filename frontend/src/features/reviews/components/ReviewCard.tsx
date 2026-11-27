@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/Button'
 import { Avatar } from '../../../components/ui/Avatar'
 import type { Review } from '../types/review.types'
 
-function ReviewBody({ review }: { review: Review }) {
+export function ReviewBody({ review }: { review: Pick<Review, 'body' | 'contains_spoilers'> }) {
   const [revealed, setRevealed] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const contentId = useId()

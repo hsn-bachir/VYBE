@@ -5,6 +5,7 @@ import { authKey } from '../../auth/hooks/useAuth'
 import { accessKey } from '../../auth/hooks/useAccess'
 import type { User } from '../../auth/types/auth.types'
 import { followIdentityFilter, refreshFollowEligibility } from '../../follows/hooks/useFollows'
+import { refreshActivity } from '../../activity/hooks/activityCache'
 import { adminIdentityMethods, adminUser, adminUsers, changeAdminUser, changeAdminPassword, createAdminUser, resendAdminInvitation, sendAdminPasswordReset, type PasswordChange, type UserChange, type UserFilters } from '../api/adminUsersApi'
 
 export const adminKeys = {
@@ -50,6 +51,7 @@ export function useAdminUserChange(owner: number) {
   const result = useMutation({ retry: false, mutationFn: (change: UserChange) => changeAdminUser(change, current),
     onSuccess: async (user, change) => {
       if (!current()) return
+      if (!await refreshActivity(client, current, user.id)) return
       if (change.kind === 'status' || change.kind === 'edit' && change.values.email !== undefined) {
         if (!await refreshFollowEligibility(client, current)) return
       } else if (change.kind === 'edit' && change.values.username !== undefined) {
