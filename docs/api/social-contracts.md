@@ -1,6 +1,6 @@
 # M4 social contracts
 
-**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.6 privacy, transactional recording and authorized Following/public-profile activity backend reads are implemented in separate slices below; frontend privacy/activity are implemented with automated verification and manual acceptance pending; public-profile review listing remains unimplemented. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
+**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.6 privacy, transactional recording and authorized Following/public-profile activity backend reads are implemented in separate slices below; frontend privacy/activity and public-profile review listings are implemented with automated verification. Developer confirmed basic activity workflows; remaining manual/integrated acceptance is deferred to M4.7. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
 
 ## Ownership and compatibility
 
@@ -614,7 +614,85 @@ Use existing authorized test accounts/data. Preference/content/account-status ch
 9. Inspect **390, 768, 1024, 1440 px**, loaded/empty/error states and expanded/collapsed reviews; six-link navigation, long names/titles, poster fallback and no document horizontal overflow.
 10. Keyboard tab order, focus visibility/restoration, checkbox labels/status/error announcements, cursor controls, movie/profile/collection links and safe return destinations.
 
-Public-profile review listings, live/provider/deployed-cookie checks, broader engine CI/performance and M4.7 integrated acceptance remain open. Do not mark M4.5/M4.6 fully accepted or prepare a separate PR; preserve the combined M4.3-M4.7 delivery.
+At this frontend checkpoint, public-profile review listings remained open; their subsequent implementation is recorded below. Live/provider/deployed-cookie checks, broader engine CI/performance and M4.7 integrated acceptance remain open. Do not mark M4.5/M4.6 fully accepted or prepare a separate PR; preserve the combined M4.3-M4.7 delivery.
+
+## Public-profile review listings (PDF item 9)
+
+**Implemented with automated verification, 2026-11-27; integrated M4.7 acceptance remains open.** Started from clean `feature/m4-social-discovery` at activity frontend checkpoint `540e19d`. Prior M4.3-M4.6 implementation is preserved. This completes the functional profile-review listing requirement; it does not declare full M4 acceptance or introduce another PR.
+
+### Public contract and authorization
+
+`GET /api/v1/users/{id}/reviews?page=1&per_page=20` is guest-readable, without following or activity consent. Reuses canonical public Core ID bounds `1..2147483647`, page `1..10000` (default 1), per-page `1..50` (default 20). Unknown query parameters and all GET bodies are rejected with JSON 422. The same `community-read` throttle, Retry-After, `no-store, private`, indistinguishable missing/ineligible 404 and sanitized 500 apply, even without an Accept header. Bootstrap changes extend only the two named-route conditions; unrelated endpoints retain their handlers.
+
+SQL requires a verified, active/restricted, non-invitation-pending subject and visible reviews owned by that subject **before pagination and totals**. Hidden/deleted/other-user reviews are excluded. Order is `created_at DESC, id DESC`; edits do not bump creation order. Public reads never write settings or activity. Historical visible reviews are listed without activity backfill; disabling review activity sharing does not remove public reviews.
+
+Exact response example (synthetic):
+
+```json
+{"data":[{"id":"901","tmdb_id":550,"author":{"id":17,"username":"movie_fan","avatar_url":null},"body":"A thoughtful film.","contains_spoilers":false,"created_at":"2020-01-01T00:00:00.000000Z","updated_at":"2020-01-01T00:00:00.000000Z","movie":null,"metadata_status":"missing"}],"meta":{"page":1,"per_page":20,"total_pages":1,"total_results":1,"metadata_unavailable":false}}
+```
+
+- `id` is a decimal **string** preserving the original database review BIGINT; Core user/TMDB IDs remain integers. Existing movie-page review DTO is unchanged.
+- `author` is exactly the existing three-field public identity. `contains_spoilers` is author OR moderator flag. Nullable approved timestamps preserve creation/edit distinction.
+- `movie` is the existing normalized `MovieSummary` or null: `tmdb_id`, `title`, `poster_path`, `backdrop_path`, `overview`, `release_date`, `tmdb_rating`, `tmdb_vote_count`. `metadata_status` is `available`, `missing` or `unavailable`; transport failure sets `meta.metadata_unavailable=true` while reviews/movie links remain usable.
+- Explicit Resource excludes raw author/moderator spoiler flags, visibility, reports, audit/moderation notes, owner ID and private identity fields, including for an owner/admin caller.
+
+### Enrichment, revalidation and performance
+
+Reuses `LibraryMetadata` and the existing Catalog client. Only candidate movie IDs leave Core: deduplicated, at most 50, one summary request per nonempty page, none for empty pages. No review text/user data, per-review calls, cross-database query, Catalog change or transaction across I/O.
+
+After enrichment, a fresh eligible public identity lookup and SQL-filtered original review-ID lookup recheck subject, existence, ownership, visibility, current body/spoilers/timestamps and identity. Metadata is bound to each original review ID **and** original movie reference; a changed reference receives null/missing metadata. Removed candidates are not replaced with newly created reviews. Fresh public-filtered totals are recomputed. Pages may therefore be short/empty after concurrent changes; this is ordinary offset pagination, not a persistent snapshot. As with existing social reads, a final-check/network-delivery race remains; already-delivered information cannot be recalled. These handlers use autocommit, not a caller's unrelated long repeatable-read transaction.
+
+Measured endpoint/domain budget on disposable fixtures: **six SQL reads** for page sizes 1, 20 and 50, including a 50-resource serialized HTTP response; **four reads and zero Catalog calls** for an initially empty subject. Six reads are initial subject/count/page plus fresh subject/original candidates/count. No per-author lazy load. PostgreSQL 18.7 and MySQL 8.4.13 independently measured six reads/one Catalog request with transaction depth zero at HTTP transport.
+
+EXPLAIN on **3,000 synthetic reviews across 100 subjects (30 per subject, one hidden)** used existing `reviews_user_id_tmdb_id_unique` on both engines. PostgreSQL used owner index scan plus sort; MySQL used `ref` on that index (30 estimated review rows) plus filesort. The fixture does not justify a schema/index change and is **not** a production-scale latency/capacity benchmark. High-volume single-author/deep-offset behavior and engine CI remain future verification gates. No migration added or runtime migration executed.
+
+### Frontend and cache behavior
+
+Public Reviews mounts only after successful public identity retrieval, separately from Shared Activity and Public Collections. Reuses read-only `ReviewCard` (no edit/delete/report callbacks), existing spoiler conceal/reveal/long-body controls, `MovieCard`/poster fallback, timestamps, `MovieState`, semantic styling and pagination. Adds invalid/loading/empty/unavailable/rate-limit/retry/metadata-degraded states; stale content is hidden during revalidation and after authoritative errors. Links are siblings, never nested.
+
+`reviews_page` is independent from collection `page` and `activity_cursor`; pagination preserves other query parameters/return state. Existing movie-detail return whitelist already accepts profile query strings; no movie-detail behavior change was needed.
+
+Queries use `['public-profile-reviews', subjectId, page]`, fixed frontend page size 20, cancellation signals, zero stale/GC duration, no retries, focus/navigation revalidation and no reconnect retry. API projection preserves string IDs and rejects malformed/mismatched author/movie payloads while discarding extra fields. Existing logout/account-switch cleanup includes this family.
+
+Confirmed review create/edit/delete and profile identity writes cancel affected author reads, evict inactive entries and reset active observers before new results. Admin user changes target the affected author; moderation visibility/spoiler/resolve refreshes this public-review family because existing moderation responses provide no author ID (including empty/in-flight pages). Dismiss-only moderation does not refresh it. Unrelated ratings/recommendations/movie/collection caches are unaffected by this new helper. Existing activity invalidation is preserved; **activity privacy mutations do not invalidate public reviews**. Failed writes do not claim success or clear otherwise valid listings. Active-observer and late-response tests verify revoked content cannot be restored by a canceled request.
+
+### Verification and acceptance
+
+| Check | Actual result |
+| --- | --- |
+| New `PublicProfileReviewsTest` | **42 passed, 479 assertions** on SQLite; also included in both engine suites |
+| Full ordinary disposable SQLite Core | **944 passed, 2 opt-in live Firebase skipped; 946 total, 9,755 assertions, zero failures** (baseline 902 passed/2 skipped) |
+| PostgreSQL 18.7 selected regressions | **405 passed, 4,664 assertions** |
+| MySQL 8.4.13 selected regressions | **405 passed, 4,664 assertions**; disposable container uses binary logging off |
+| New frontend profile-review tests | **25 passed** |
+| Full frontend | **421 passed across 26 files** (baseline 396/25); prior assertions preserved |
+| Frontend lint / TypeScript / production build | All passed; lint emitted no warnings |
+| PHP formatting/syntax | Six targeted Pint files passed; all seven changed/new PHP files passed syntax; bootstrap has the same five pre-existing Pint categories as an independently checked HEAD copy |
+| Git whitespace | Passed; no staging/commit/push/branch/PR action |
+
+Core command: `php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit` from `backend`, with process-only `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`, empty `DB_URL`. The existing test safety guard and PHPUnit test-only identity settings remain unchanged. Focused command uses `tests/Feature/PublicProfileReviewsTest.php`. Each guarded network-engine suite ran this file plus `ReviewsTest`, `ModerationTest`, `PublicProfileTest`, `PublicCollectionsTest`, `PublicCollectionDiscoveryTest`, `ActivityFeedTest`, `ActivityRecordingTest`, `ActivityPrivacyTest` in temporary loopback `*_test` databases, then the index/query-budget probe. PostgreSQL temporarily loads `pdo_pgsql`. Task containers used only tmpfs, were stopped/removed afterward, and both permanent development containers and named volumes remain intact. No development records, environment, credentials, dependencies or schema were changed.
+
+Frontend commands from `frontend`: `npm test -- --reporter=dot`, `npm run lint`, `npx tsc -b --noEmit`, `npm run build`. Focused run adds `src/features/reviews/tests/PublicProfileReviews.test.tsx`. Provider enrichment uses HTTP fakes; this is not live TMDB/Firebase/session acceptance. No additional independent-worker concurrency probe was run for this slice; deterministic mutations during enrichment and real-engine queries cover its new read path.
+
+The **developer confirmed successful manual review, rating, collection and following activity workflows**. That evidence is separate from agent tests and does not establish acceptance of the newly added Public Reviews UI. The previous browser interruption was respected; no browser automation resumed here. Remaining restricted-account, interactive spoiler reveal/hide, cross-account isolation, responsive **390/768/1024/1440 px**, keyboard/focus/overflow, direct URL/refresh/back-navigation and integrated provider/session acceptance are explicitly deferred to **M4.7**. Test these with public historical reviews while activity sharing is off, pagination alongside collections/activity, moderator revocation, long bodies and missing posters. Do not mark M4 fully accepted before that integrated review.
+
+### Changed-file inventory for this slice
+
+| Files (relative to repository root) | Purpose |
+| --- | --- |
+| `backend/app/Http/Controllers/Api/V1/PublicProfileReviewController.php` (new); `backend/app/Http/Requests/Reviews/PublicProfileReviewsRequest.php` (new); `backend/app/Http/Resources/PublicProfileReviewResource.php` (new) | Public endpoint, existing canonical validation, explicit projection |
+| `backend/app/Services/ReviewService.php`; `backend/routes/api.php`; `backend/bootstrap/app.php` | Bounded current-source listing, route, scoped errors |
+| `backend/tests/Feature/PublicProfileReviewsTest.php` (new) | 42 new backend cases |
+| `frontend/src/features/reviews/types/publicProfileReview.types.ts` (new); `frontend/src/features/reviews/api/publicProfileReviewsApi.ts` (new) | Public DTO and Core-only API/projection |
+| `frontend/src/features/reviews/hooks/publicProfileReviewCache.ts` (new); `frontend/src/features/reviews/hooks/usePublicProfileReviews.ts` (new) | Query identity/policy and safe cancellation/reset |
+| `frontend/src/features/reviews/components/PublicProfileReviews.tsx` (new); `frontend/src/features/reviews/components/public-profile-reviews.css` (new); `frontend/src/features/reviews/components/ReviewCard.tsx` | Profile section/styling; accept precision-safe read-only IDs without changing movie review DTO |
+| `frontend/src/features/profile/pages/PublicProfilePage.tsx`; `frontend/src/features/movies/components/MoviePagination.tsx` | Successful-identity mount; optional pagination query name/label preserving defaults |
+| `frontend/src/features/reviews/hooks/useReviews.ts`; `frontend/src/features/profile/hooks/useProfile.ts`; `frontend/src/features/admin/hooks/useAdminUsers.ts`; `frontend/src/features/moderation/hooks/useModeration.ts` | Confirmed-write synchronization |
+| `frontend/src/features/reviews/tests/PublicProfileReviews.test.tsx` (new) | 25 new frontend cases |
+| `PROJECT_ROADMAP.md`; `docs/api/social-contracts.md` | Functional status, exact contract, evidence and pending acceptance |
+
+**23 files: 12 modified, 11 new; no generated artifacts or secret/configuration files proposed.** HEAD remains `540e19d`; all changes remain unstaged for developer review.
 
 ## Future M4 direction
 
@@ -623,9 +701,9 @@ Public-profile review listings, live/provider/deployed-cookie checks, broader en
 | M4.2 remaining acceptance | Backend/frontend and developer-applied local migration are implemented, with developer-reported manual local acceptance. Agent browser/responsive evidence and team review/CI remain. |
 | M4.3 public discovery | Minimal automatic discovery is implemented with developer-confirmed manual acceptance; agent browser geometry, representative index evaluation and team review remain pending. No search, trending or filters. |
 | M4.4 follows | Backend/frontend and local migration are implemented under the approved public graph policy. Disposable SQLite/PostgreSQL/MySQL evidence is recorded above. Full engine CI, binary-logged deployment validation, manual cross-user/browser acceptance and team review remain pending. M4.4 is a local checkpoint within the combined M4.3–M4.7 social PR. |
-| M4.5-M4.6 feed/privacy | Privacy, recording, authorized read backend and frontend controls/Following/public-profile activity are implemented. Local migration applied by developer and verified read-only. Frontend 396 tests plus lint/type/build passed; manual/browser acceptance and public-profile review listing remain pending. No historical backfill. |
+| M4.5-M4.6 feed/privacy | Privacy, recording, authorized read backend and frontend controls/Following/public-profile activity are implemented. Local migration applied by developer and verified read-only. Subsequent profile-review work is documented above: frontend 421 tests and full Core 944 passed/2 skipped; developer-confirmed basic activity workflows are distinct from outstanding M4.7 manual/browser acceptance. No historical backfill. |
 | M4.7 acceptance | Verify regression, privacy/security and responsive browser journeys incrementally; final integrated acceptance covers objectives 8 and 9. |
 
-Remaining future decisions: public-profile review pagination, integrated/manual acceptance, blocking and retention effects. Frontend privacy/activity presentation is implemented and awaits visual acceptance. Activity cursor/DTO/read authorization are approved and implemented above. Qualifying creation, publication/republication and rating/review edit semantics are approved in the recording slice above. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
+Remaining future decisions: integrated/manual acceptance, blocking and retention effects. Public-profile review pagination is implemented in its contract above. Frontend privacy/activity presentation is implemented and awaits visual acceptance. Activity cursor/DTO/read authorization are approved and implemented above. Qualifying creation, publication/republication and rating/review edit semantics are approved in the recording slice above. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
 
 No M4.1 schema/deployment change is required. Later additive migrations must preserve existing data and database compatibility, default private, and precede dependent Core/frontend releases. No cross-database relationships. Verify current Azure mapping before assigning IDs; historical #57 / S08-01 is not evidence of the current board state.

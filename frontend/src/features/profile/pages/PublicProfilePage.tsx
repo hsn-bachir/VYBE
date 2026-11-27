@@ -9,6 +9,7 @@ import '../public-profile.css'
 import { PublicProfileCollections } from '../../collections/components/PublicProfileCollections'
 import { PublicProfileSocial } from '../../follows/components/PublicProfileSocial'
 import { ActivitySection } from '../../activity/components/ActivitySection'
+import { PublicProfileReviews } from '../../reviews/components/PublicProfileReviews'
 
 function publicProfileReturnPath(state: unknown): string {
   const from = state && typeof state === 'object' && 'publicProfileFrom' in state ? state.publicProfileFrom : null
@@ -33,7 +34,7 @@ function PublicIdentity({ id }: { id: number }) {
   return <><section className="profile-identity public-profile-identity" aria-labelledby="public-profile-name" aria-busy={result.isFetching}>
     <Avatar username={profile.username} url={profile.avatar_url} className="profile-hero-avatar" />
     <div className="profile-identity-copy"><p className="eyebrow">VYBE member</p><h1 id="public-profile-name">@{profile.username}</h1><p className="public-profile-caption">For the love of cinema.</p><PublicProfileSocial id={id} /></div>
-  </section><ActivitySection key={id} subject={id} /><PublicProfileCollections id={id} /></>
+  </section><ActivitySection key={id} subject={id} /><PublicProfileReviews key={`reviews-${id}`} id={id} /><PublicProfileCollections id={id} /></>
 }
 
 export default function PublicProfilePage() {

@@ -26,7 +26,7 @@ export function ReviewBody({ review }: { review: Pick<Review, 'body' | 'contains
   </div>
 }
 
-export function ReviewCard({ review, onEdit, onDelete, onReport, busy = false }: { review: Review; onEdit?: () => void; onDelete?: () => void; onReport?: () => void; busy?: boolean }) {
+export function ReviewCard({ review, onEdit, onDelete, onReport, busy = false }: { review: Omit<Review, 'id'> & { id: number | string }; onEdit?: () => void; onDelete?: () => void; onReport?: () => void; busy?: boolean }) {
   const location = useLocation()
   const date = review.created_at ? new Date(review.created_at) : null
   const validDate = date && !Number.isNaN(date.getTime())

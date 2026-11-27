@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PublicCollectionController;
 use App\Http\Controllers\Api\V1\PublicProfileController;
+use App\Http\Controllers\Api\V1\PublicProfileReviewController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
@@ -47,6 +48,9 @@ Route::get('v1/users/{id}', PublicProfileController::class)
 
 Route::get('v1/users/{id}/activity', [ActivityController::class, 'profile'])
     ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('activity.profile');
+
+Route::get('v1/users/{id}/reviews', PublicProfileReviewController::class)
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-profile-reviews.index');
 
 Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-collections.')->group(function (): void {
     Route::get('v1/collections', [PublicCollectionController::class, 'discover'])->name('discover');
