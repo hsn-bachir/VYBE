@@ -1,0 +1,18 @@
+.public-profile-social { margin-top: 1rem; min-width: 0; }
+.follow-counts { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; min-height: 44px; align-items: center; }
+.follow-counts a, .follow-sign-in, .follow-back { display: inline-flex; gap: .4rem; align-items: center; min-height: 44px; }
+.follow-counts a { color: var(--color-muted); }
+.follow-counts strong { color: var(--color-foreground); }
+.follow-disclosure { font-size: .8rem; color: var(--color-muted); margin: .35rem 0 .75rem; }
+.follow-action { min-height: 44px; }
+.follow-feedback { color: var(--color-success); font-size: .85rem; margin: .5rem 0; }
+.follow-active { border-color: var(--color-primary); color: var(--color-primary); }
+.follow-list-page { width: 100%; min-width: 0; padding-block: .25rem 2rem; }
+.follow-back { margin-bottom: 1.5rem; color: var(--color-muted); }
+.follow-list-heading h1 { font-size: clamp(1.6rem, 3vw, 2.5rem); overflow-wrap: anywhere; }
+.follow-members { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: .75rem; }
+.follow-member { display: flex; align-items: center; gap: 1rem; min-height: 76px; min-width: 0; padding: 1rem; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.follow-member .user-avatar { flex-shrink: 0; }
+.follow-member > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.follow-member-loading > span:last-child { width: min(14rem, 65%); height: 1rem; }
+.public-profile-social .movie-state { min-height: 0; padding: 1rem 0; text-align: left; }

@@ -26,6 +26,7 @@ const InvitationAcceptancePage = lazy(() => import('./features/auth/pages/Invita
 const PasswordResetPage = lazy(() => import('./features/auth/pages/PasswordResetPage').then(module => ({ default: module.PasswordResetPage })))
 const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'))
 const PublicProfilePage = lazy(() => import('./features/profile/pages/PublicProfilePage'))
+const FollowListPage = lazy(() => import('./features/follows/pages/FollowListPage'))
 const PublicCollectionPage = lazy(() => import('./features/collections/pages/PublicCollectionPage'))
 const PublicCollectionsDiscoveryPage = lazy(() => import('./features/collections/pages/PublicCollectionsDiscoveryPage'))
 const AdminPage = lazy(() => import('./features/admin/pages/AdminPage'))
@@ -49,6 +50,8 @@ export default function App() {
       <Route index element={<PopularMoviesPage />} />
       <Route path="/discover" element={<DiscoverPage />} />
       <Route path="/users/:id" element={<Suspense fallback={<VybeLoader label="Opening public profile…" />}><PublicProfilePage /></Suspense>} />
+      <Route path="/users/:id/followers" element={<Suspense fallback={<VybeLoader label="Opening followers…" />}><FollowListPage /></Suspense>} />
+      <Route path="/users/:id/following" element={<Suspense fallback={<VybeLoader label="Opening following…" />}><FollowListPage /></Suspense>} />
       <Route path="/collections" element={<Suspense fallback={<VybeLoader label="Discovering collections…" />}><PublicCollectionsDiscoveryPage /></Suspense>} />
       <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />

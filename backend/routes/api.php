@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\FirebasePasswordController;
 use App\Http\Controllers\Api\V1\FirebaseRegistrationController;
 use App\Http\Controllers\Api\V1\FirebaseSessionController;
 use App\Http\Controllers\Api\V1\FirebaseSocialController;
+use App\Http\Controllers\Api\V1\FollowController;
 use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
@@ -47,6 +48,12 @@ Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name(
     Route::get('v1/users/{id}/collections', [PublicCollectionController::class, 'index'])->name('index');
     Route::get('v1/collections/{id}', [PublicCollectionController::class, 'show'])->name('show');
     Route::get('v1/collections/{id}/movies', [PublicCollectionController::class, 'movies'])->name('movies');
+});
+
+Route::prefix('v1/users/{id}')->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('follows.')->group(function (): void {
+    Route::get('follow-counts', [FollowController::class, 'counts'])->name('counts');
+    Route::get('followers', [FollowController::class, 'index'])->name('followers');
+    Route::get('following', [FollowController::class, 'index'])->name('following');
 });
 
 Route::prefix('v1/movies')->group(function (): void {
@@ -115,6 +122,9 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('access', fn (Request $request) => response()->json(['data' => [
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');
+        Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
+        Route::put('following/{id}', [FollowController::class, 'put'])->middleware(['throttle:library-write', EnsureActiveAccount::class])->name('follows.put');
+        Route::delete('following/{id}', [FollowController::class, 'destroy'])->middleware('throttle:library-write')->name('follows.destroy');
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
         foreach (['watchlist', 'watched'] as $library) {
             Route::get($library, [LibraryController::class, 'index'])->defaults('library', $library)->middleware('throttle:library-read');
