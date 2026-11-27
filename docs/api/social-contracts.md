@@ -1,6 +1,6 @@
 # M4 social contracts
 
-**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.6 privacy backend foundation and M4.5 transactional recording are implemented in separate slices below; feed reads, frontend privacy controls and public-profile activity/reviews remain unimplemented. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
+**Status (2026-11-27):** M4.0 initial contract approved and documented. M4.1 Core endpoint and frontend integration are implemented, with developer-confirmed manual local acceptance; team review and CI remain pending. M4.2 backend/frontend are implemented with subsequent developer-reported manual local acceptance; developer-performed PostgreSQL migration and separate agent read-only/automated evidence are recorded below. Agent browser/responsive evidence, team review and CI remain pending. M4.3 minimal public collection discovery is implemented with automated verification; browser/responsive acceptance and representative index evaluation remain pending. M4.4 backend and frontend are implemented; the developer applied the local PostgreSQL migration. Manual cross-user/browser acceptance and team review/CI remain pending; disposable MySQL verification is recorded below. M4.6 privacy, transactional recording and authorized Following/public-profile activity backend reads are implemented in separate slices below; frontend privacy/activity and public-profile review listing remain unimplemented. Scope maps to university objectives **8 (Custom Movie Lists)** and **9 (Follow Users)** in [PROJECT_ROADMAP.md](../../PROJECT_ROADMAP.md). Later-phase policy and schema decisions remain deferred below.
 
 ## Ownership and compatibility
 
@@ -389,7 +389,7 @@ The migration was exercised **only on independent disposable test databases** in
 
 ## M4.5 transactional activity recording backend
 
-**Second backend slice (2026-11-27), PDF item 9; M4.5/M4.6 remain partial.** Started from the clean privacy checkpoint `0c16a65` on `feature/m4-social-discovery`, retaining M4.4 `25c7e0b` and the existing social foundation. No new endpoint, DTO, migration, configuration, dependency, frontend or Catalog change is introduced. There is no feed/profile-activity/profile-review read surface yet.
+**Second backend slice (2026-11-27), PDF item 9; M4.5/M4.6 remain partial.** Started from the clean privacy checkpoint `0c16a65` on `feature/m4-social-discovery`, retaining M4.4 `25c7e0b` and the existing social foundation. No new endpoint, DTO, migration, configuration, dependency, frontend or Catalog change is introduced. At this recording checkpoint there was no feed/profile-activity/profile-review read surface; the subsequent authorized-read slice below implements the first two only.
 
 ### Qualifying source actions
 
@@ -458,7 +458,100 @@ The full command ran on SQLite only; the 376-test command also ran on PostgreSQL
 
 The existing `2026_11_27_000001_create_activity_sharing_tables.php` migration is a prerequisite for both privacy endpoints and these source integrations. It has **not** been applied to development by this task. Verify the target Core connection, backup and role, apply that approved migration before deploying dependent code, and do not migrate Catalog. There is no new migration or historical recording/backfill. Rolling back already-populated privacy/index tables loses consent/index data; prefer forward fixes. See the foundation deployment commands above.
 
-The approved public audience remains followers' feed **and everyone/guests on public-profile activity**, requiring clear future opt-in disclosure. Feed/profile activity/review endpoints, frontend privacy controls/cards, browser/provider acceptance, full engine CI, production-scale query plans and M4.7 acceptance remain outstanding. No frontend rerun is claimed for this backend-only slice. This is part of the combined M4.3-M4.7 delivery; no separate PR or PR description is prepared.
+The approved public audience remains followers' feed **and everyone/guests on public-profile activity**, requiring clear future opt-in disclosure. Following/profile activity endpoints are implemented in the subsequent read slice below. Public-profile review listings, frontend privacy controls/cards, browser/provider acceptance, full engine CI, production-scale query plans and M4.7 acceptance remain outstanding. No frontend rerun is claimed for this backend-only slice. This is part of the combined M4.3-M4.7 delivery; no separate PR or PR description is prepared.
+
+## M4.5-M4.6 authorized activity reads backend
+
+**Third backend slice (2026-11-27), PDF item 9; full M4.5/M4.6 acceptance remains pending.** Started from clean recording checkpoint `a725e43` on `feature/m4-social-discovery`, retaining privacy `0c16a65`, follows `25c7e0b` and the earlier social foundation. No source recording, authentication, existing public identity/collection DTO, Catalog, recommendation, dependency or schema change. The existing activity-sharing migration remains unapplied to development.
+
+### Audience, endpoints and errors
+
+| Endpoint | Audience and scope | Throttle |
+| --- | --- | --- |
+| `GET /api/v1/me/activity?per_page=20&cursor=...` | Session viewer must be verified, active/restricted, not invitation-pending. Only currently followed eligible actors; own activity is not automatically included. Unfollow removes subsequent access; refollow may reveal retained, still-consented activity. No role bypass. | Shared `library-read` |
+| `GET /api/v1/users/{id}/activity?per_page=20&cursor=...` | Anyone, including guests/non-followers, may read the eligible subject's explicitly shared activity. Exact existing public-profile subject eligibility: active/restricted, verified, not pending. Missing/ineligible subject gets indistinguishable 404; eligible empty subject gets 200 empty page. | Shared `community-read` |
+
+Following grants no private-content privilege. Both endpoints are `Cache-Control: no-store, private`, including errors. Existing Sanctum/session/access/verification infrastructure is preserved. Private guests receive 401; denied accounts 403 with existing banned/deactivated codes; input errors 422; throttling 429 preserves Retry-After; unexpected failures use the existing sanitized 500 envelope. Named routes `activity.following` and `activity.profile` extend exception handling only for `activity.*`; unrelated endpoints retain their previous behavior. Public activity never exposes the privacy settings DTO or owner-only review controls.
+
+### Cursor contract
+
+Only `per_page` and `cursor` query fields are supported; GET bodies are rejected. `per_page` is integer 1-50, default 20. Public subject IDs retain existing positive 32-bit route validation. Reject page numbers, forged viewer/user/follow IDs, unknown parameters, arrays, empty/oversized/malformed cursors and unsupported versions.
+
+`ActivityCursor` is a small shared validation/encoding helper because the repository had no existing cursor convention. It uses canonical unpadded base64url of `v1:<positive decimal activity ID>`, at most 31 characters. ID arithmetic/comparison never passes through floats. Boundaries permit the full unsigned BIGINT range through `18446744073709551615`, rejecting zero, leading zeros and overflow. Signed SQLite/PostgreSQL treat a boundary above their native maximum as above all stored IDs without binding an overflowing BIGINT; MySQL uses its native unsigned comparison. The opaque token is not secret, signed authorization or a permission grant: every query independently enforces scope and eligibility, even if a cursor is reused across viewers/subjects.
+
+Rows are ordered by activity ID descending and queried below the exclusive cursor boundary, with one lookahead row and no global total/page count. Activity IDs are JSON strings. ID ordering is deterministic but is **not exact chronological commit ordering** under concurrency. New higher IDs appear on refresh rather than being inserted into an existing forward traversal; this is not a snapshot or an exactly-once delivery guarantee. No time-retention policy is added.
+
+The next cursor is based on the last original scanned eligible candidate, not the last serialized survivor. Revalidation may shorten or empty a page. If the initial lookahead showed more candidates, an empty filtered page still carries a valid next cursor. There is no refill loop or unbounded additional provider request.
+
+### Shared SQL authorization and fresh projections
+
+`ActivityReadService` keeps reads separate from transactional recording. One shared query joins activity, actor and current settings, with type-specific source joins. Actor must be currently active/restricted, verified and not pending; corresponding sharing must be true; index and source must still exist with exact kind/source ownership. Missing settings disable sharing. Reviews require current `visibility=visible`; ratings require current 1-5 source values; collections require public visibility and null system key, excluding Favorites and every other system collection. Private feed adds a current session-viewer follow EXISTS condition; public activity scopes the actor to the validated subject. All source/actor/category/follow filtering happens **before pagination**, not only in serialization. No historical source reconstruction/backfill.
+
+Actor and source projections are retrieved in the same bounded SQL statement. Collection counts use the existing indexed membership relation; top-three previews use a bounded window query with the same authorization scope. This is fixed-round-trip source/actor loading, not per-card queries. Actor serialization reuses `PublicProfileResource` and the trusted avatar accessor; collection serialization reuses `PublicCollectionResource`, never the owner resource.
+
+Recording audit: restricted rating writes are already rejected by both the active-account route middleware and freshly locked `RatingService`. The new regression test confirms a denied change leaves both original rating and retained public activity value unchanged. Existing replacement also purges old references before a nonqualifying replacement can return. No demonstrated stale-rating defect required a recording-service correction, so prior source integrations were left unchanged.
+
+### Final discriminated DTOs
+
+Every entry has `id: string`, `kind: review | rating | collection`, `occurred_at: UTC ISO-8601` (existing six-fractional-digit `toISOString` convention), and `actor: {id: integer, username: string, avatar_url: string | null}`.
+
+| Kind | Additional exact projection |
+| --- | --- |
+| `review` | `review: {id: string, tmdb_id: integer, body: string, contains_spoilers: boolean, created_at: UTC timestamp | null, updated_at: UTC timestamp | null}`, `movie: normalized summary | null`, `metadata_status: available | missing | unavailable` |
+| `rating` | `rating: {tmdb_id: integer, rating: integer 1-5}`, `movie: normalized summary | null`, `metadata_status: available | missing | unavailable`. Member rating is separate from `movie.tmdb_rating`. No personal rating ID/history/timestamps. |
+| `collection` | `collection: {id: integer, name: string, description: string | null, movie_count: integer, creator: exact public identity, preview_movies: [{tmdb_id: integer, title: string | null, poster_path: string | null}]}`; at most three previews in existing membership-created/ID descending order. No owner/system/visibility/membership fields. |
+
+Review `contains_spoilers` is the effective author OR moderator flag. No separate moderator flag, visibility, reports, moderation notes or owner controls are emitted, even for owner/admin. Body/timestamps are current eligible review values, not copies in the activity index. The review ID is also a precision-safe string in this new DTO; the existing movie-review endpoint is unchanged.
+
+Response envelope (synthetic):
+
+```json
+{"data":[{"id":"120","kind":"rating","occurred_at":"2026-11-27T10:00:00.000000Z","actor":{"id":17,"username":"film_fan","avatar_url":null},"rating":{"tmdb_id":550,"rating":4},"movie":null,"metadata_status":"missing"}],"meta":{"per_page":20,"next_cursor":null,"metadata_unavailable":false}}
+```
+
+No actor email, role/status, Firebase identity, private preferences/counts/history, source ownership metadata or internal moderation information is exposed.
+
+### Metadata budget and mandatory revalidation
+
+Collect at most one movie ID per review/rating and three per collection, deduplicate, then call existing cache-only `MovieCatalogClient::summaries` in chunks of at most 50: maximum 150 IDs and three requests for a 50-card page, zero on empty pages. Catalog receives **only TMDB IDs**, not users, relationships, preferences or review text. There is no new retry/cache/provider transport. Missing summaries yield null metadata with `missing`; failed chunks yield `unavailable`. Partial/complete outages retain otherwise authorized source references. Collection previews preserve IDs and use null title/poster on missing/unavailable metadata; envelope `metadata_unavailable` records any failed batch.
+
+After all provider calls, fresh statements recheck viewer or subject eligibility, then requery **only the original candidate activity IDs** through the complete shared eligibility query and reload current source/actor projections and authorized previews. Removed/replaced IDs are excluded. Current body, effective spoilers, ratings, names/counts/previews and actor username/avatar are used. If movie references/previews changed, metadata is looked up by the **current** movie ID; an unfetched new ID safely falls back to null/`missing` (or null preview fields), with no extra Catalog request. This includes missing/outage paths.
+
+Production HTTP handlers do not open a database transaction or acquire locks for these reads; no old transaction snapshot or loaded Eloquent relation is reused across Catalog I/O. These APIs are intended for autocommit request handling, not invocation inside an unrelated caller's long-running repeatable-read transaction. There remains an unavoidable race between the final authorization statements and network delivery; this does not erase information already delivered to another browser. It does ensure every subsequent request and post-enrichment check applies current authorization.
+
+### Verification and remaining gates
+
+110 new read tests passed on disposable SQLite (1,388 assertions), covering both audiences, all eight category combinations, role/state matrix, follow/unfollow/refollow, source/owner/consent/moderation/system/orphan filters before pagination, exact projections, spoofed input/body rejection, precision-safe cursors, partial/empty pages, metadata outages/batches and fake-Catalog-time revocation/projection changes on both endpoints. These controlled same-connection Catalog fakes are distinguished from the independent-connection probes below.
+
+| Actual final regression run | Result |
+| --- | --- |
+| Focused read/recording/privacy/migration/source/moderation/recommendation/social, SQLite | 486 passed, 6,360 assertions |
+| Same focused set, PostgreSQL 18.7 | 486 passed, 6,360 assertions |
+| Same focused set, MySQL 8.4.13 | 486 passed, 6,360 assertions |
+| Full ordinary Core SQLite | 902 passed, two opt-in live Firebase skipped; 904 total, 9,276 assertions, zero failures |
+
+This adds 110 passing tests to the 792-pass recording checkpoint without changing or weakening previous tests. Targeted Pint passed for eight PHP targets; all nine changed/new PHP files passed syntax checks. Bootstrap retains exactly the same five pre-existing Pint categories as an independently checked HEAD copy; its only changes extend the two named-route JSON/error conditions. Git whitespace checks passed. No frontend tests/browser checks were rerun or claimed; provider tests use fakes, not real TMDB/Firebase acceptance.
+
+**Measured domain budget, on all three engines:** six statements in maximum-size collection-page fixtures, four for rating-only pages, three for initial empty pages; mixed pages use the same at-most-six-statement path, also exercised by the engine plan probes. These exclude authentication/session/throttle queries and fixture setup; they include both eligibility checks, candidate/final SQL and the two collection-preview queries where applicable. The maximum-size fixture verified six domain statements for 50 collections (with lookahead), 150 deduplicated IDs and exactly three 50-ID requests on both endpoints; serialization does not lazy-load actors/sources. Correlated collection counts are indexed work inside the source statement, not a global activity total; fixed round trips are not a claim of constant CPU or production latency.
+
+**Real revalidation concurrency, each network engine:** 48 independent read workers using distinct database connections. Ten actor/source change cases ran for each endpoint, twice: consent revocation, actor ban, review hiding/spoiler change, rating replacement, collection withdrawal, source deletion, identity change, movie-reference change and preview-reference change (40 workers). Four private viewer/follow cases ran twice: unfollow, ban, unverified and pending (eight workers). Readers paused at the fake Catalog boundary with both Laravel transaction level zero and PDO outside a transaction. A different connection committed the actual source/privacy/follow/moderation change before releasing enrichment; final DTO/status assertions observed that commit. This is real concurrent database transaction evidence with simulated Catalog transport, not a live-provider or exhaustive stress test. The prior 174 recording-worker probes were not needlessly repeated because recording logic was untouched.
+
+Disposable-engine EXPLAIN captured the actual profile/feed candidate queries on 3,600 explicit synthetic activities across 120 actors, 12 followed. Both engines used `social_activities_user_id_id_index` and existing source/membership indexes; MySQL profile used a backward index scan, feed used its existing follow index plus temporary ordering/filesort; PostgreSQL used actor-scoped index/bitmap paths with bounded result sorting. Small settings/follow relations sometimes used planner-selected sequential scans. No demonstrated index blocker justified another migration. Larger/sparse-follow/high-activity distributions, production latency and feed stress remain acceptance work. MySQL additionally read and paginated real activity IDs `18446744073709551615` and `18446744073709551614` without precision loss.
+
+All network-engine tests/probes used independently verified testing-only loopback `vybe_m45_read_test`, empty DB URL, tmpfs storage, random ports, process-only generated test passwords and cached official images. MySQL binary logging was off; inherited binary-logged follow-trigger deployment validation remains open. All task-owned containers were removed, no persistent testing volume was created, and both development PostgreSQL containers/volumes were preserved. No development/shared migration was executed.
+
+Exact commands from `backend`, after verified disposable target/process-local testing selection (SQLite memory, or explicitly opted-in loopback `*_test`; array cache/session/mail and sync queue):
+
+```powershell
+php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit tests/Feature/ActivityFeedTest.php
+php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit tests/Feature/ActivityFeedTest.php tests/Feature/ActivityRecordingTest.php tests/Feature/ActivityPrivacyTest.php tests/Feature/ActivityMigrationTest.php tests/Feature/ReviewsTest.php tests/Feature/RatingsTest.php tests/Feature/CollectionsTest.php tests/Feature/ModerationTest.php tests/Feature/RecommendationsTest.php tests/Feature/CollectionVisibilityMigrationTest.php tests/Feature/FollowsTest.php tests/Feature/UserFollowMigrationTest.php tests/Feature/PublicProfileTest.php tests/Feature/PublicCollectionsTest.php tests/Feature/PublicCollectionDiscoveryTest.php
+php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit
+php vendor/bin/pint --test app/Support/ActivityCursor.php app/Services/ActivityReadService.php app/Http/Controllers/Api/V1/ActivityController.php app/Http/Requests/Activity/FeedRequest.php app/Http/Requests/Activity/PublicActivityRequest.php app/Http/Resources/ActivityResource.php tests/Feature/ActivityFeedTest.php routes/api.php
+```
+
+The full suite ran on SQLite only; the focused set also ran on disposable PostgreSQL with `-d extension=pdo_pgsql` and on MySQL. Guarded temporary scripts outside Git supplied cross-connection revalidation and EXPLAIN/unsigned-ID evidence; no new application dependency/test hook was added. Syntax checks used `php -l` for all nine PHP files, followed by root `git diff --check` and untracked-file whitespace checks.
+
+**Outstanding:** authorized application of existing `2026_11_27_000001_create_activity_sharing_tables.php` to the verified development/deployment Core connection before these source integrations/read endpoints are used; no new migration/configuration. Frontend feed/profile activity and clearly disclosed public-audience privacy controls, public-profile review listing, deployed sessions/providers, full engine CI, broader performance/race acceptance and M4.7 remain pending. No PR description, commit, push or branch change is part of this slice; retain the combined M4.3-M4.7 delivery boundary.
 
 ## Future M4 direction
 
@@ -467,9 +560,9 @@ The approved public audience remains followers' feed **and everyone/guests on pu
 | M4.2 remaining acceptance | Backend/frontend and developer-applied local migration are implemented, with developer-reported manual local acceptance. Agent browser/responsive evidence and team review/CI remain. |
 | M4.3 public discovery | Minimal automatic discovery is implemented with developer-confirmed manual acceptance; agent browser geometry, representative index evaluation and team review remain pending. No search, trending or filters. |
 | M4.4 follows | Backend/frontend and local migration are implemented under the approved public graph policy. Disposable SQLite/PostgreSQL/MySQL evidence is recorded above. Full engine CI, binary-logged deployment validation, manual cross-user/browser acceptance and team review remain pending. M4.4 is a local checkpoint within the combined M4.3–M4.7 social PR. |
-| M4.5-M4.6 feed/privacy | Privacy backend and transactional recording implemented: explicit consent, atomic category purge and source integration; approved audience is followers feed AND everyone/guests on profile activity. Feed/profile reads and frontend controls remain future work; no historical backfill. |
+| M4.5-M4.6 feed/privacy | Privacy, recording and authorized Following/public-profile activity backend reads are implemented with opt-in, revocation, safe cursors, bounded metadata and fresh post-enrichment authorization. Frontend privacy/activity and public-profile review listing remain pending; no historical backfill. |
 | M4.7 acceptance | Verify regression, privacy/security and responsive browser journeys incrementally; final integrated acceptance covers objectives 8 and 9. |
 
-Remaining future decisions: feed/profile-activity cursor, DTO and query details; public-profile review pagination; blocking and retention effects. Qualifying creation, publication/republication and rating/review edit semantics are approved in the recording slice above. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
+Remaining future decisions: public-profile review pagination, frontend presentation/integrated acceptance, blocking and retention effects. Activity cursor/DTO/read authorization are approved and implemented above. Qualifying creation, publication/republication and rating/review edit semantics are approved in the recording slice above. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
 
 No M4.1 schema/deployment change is required. Later additive migrations must preserve existing data and database compatibility, default private, and precede dependent Core/frontend releases. No cross-database relationships. Verify current Azure mapping before assigning IDs; historical #57 / S08-01 is not evidence of the current board state.

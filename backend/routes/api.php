@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActivityController;
 use App\Http\Controllers\Api\V1\ActivityPrivacyController;
 use App\Http\Controllers\Api\V1\AdminAnalyticsController;
 use App\Http\Controllers\Api\V1\AdminMovieInsightsController;
@@ -43,6 +44,9 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 Route::get('v1/users/{id}', PublicProfileController::class)
     ->middleware([PreventAuthCaching::class, 'throttle:community-read'])
     ->name('public-profile.show');
+
+Route::get('v1/users/{id}/activity', [ActivityController::class, 'profile'])
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('activity.profile');
 
 Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-collections.')->group(function (): void {
     Route::get('v1/collections', [PublicCollectionController::class, 'discover'])->name('discover');
@@ -124,6 +128,7 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');
         Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
+        Route::get('activity', [ActivityController::class, 'following'])->middleware('throttle:library-read')->name('activity.following');
         Route::get('activity-privacy', [ActivityPrivacyController::class, 'show'])->middleware('throttle:library-read')->name('activity-privacy.show');
         Route::patch('activity-privacy', [ActivityPrivacyController::class, 'update'])->middleware('throttle:library-write')->name('activity-privacy.update');
         Route::put('following/{id}', [FollowController::class, 'put'])->middleware(['throttle:library-write', EnsureActiveAccount::class])->name('follows.put');
