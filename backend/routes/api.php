@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\WeatherSuggestionController;
 use App\Http\Middleware\EnsureAccountAccess;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureLegacyAuthentication;
@@ -75,6 +76,8 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
+        Route::get('weather/cities', [WeatherSuggestionController::class, 'cities'])->middleware('throttle:library-read');
+        Route::get('weather/suggestions', [WeatherSuggestionController::class, 'suggestions'])->middleware('throttle:library-read');
         foreach (['watchlist', 'watched'] as $library) {
             Route::get($library, [LibraryController::class, 'index'])->defaults('library', $library)->middleware('throttle:library-read');
             Route::post($library, [LibraryController::class, 'store'])->defaults('library', $library)->middleware('throttle:library-write');
