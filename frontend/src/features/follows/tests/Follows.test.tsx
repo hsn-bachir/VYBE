@@ -332,12 +332,13 @@ it('refreshes only matching list identity projections after profile edits', asyn
   expect(followIdentityFilter(5).predicate({ queryKey: other, state: { data: page(), fetchStatus: 'fetching' } })).toBe(true)
 })
 
-it.each(['status', 'edit'] as const)('the real admin %s hook refreshes graph eligibility without touching movie/collection caches', async kind => {
+it.each(['status', 'edit'] as const)('the real admin %s hook refreshes graph and collection eligibility while preserving movie caches', async kind => {
   const client = cache()
   seed(client)
   client.setQueryData(followKeys.counts(8), counts)
   client.setQueryData(followKeys.list(8, 'followers', 1, 20), page())
   client.setQueryData(['public-collections', 'discovery', 1, 20], 'untouched')
+  client.setQueryData(['movies', 'detail', '550'], 'untouched movie')
   const capture = vi.fn<(value: ReturnType<typeof useAdminUserChange>) => void>()
   function Harness() { capture(useAdminUserChange(5)); return null }
   render(client, <Harness />)
@@ -350,7 +351,8 @@ it.each(['status', 'edit'] as const)('the real admin %s hook refreshes graph eli
   expect(client.getQueryData(followKeys.list(8, 'followers', 1, 20))).toBeUndefined()
   expect(client.getQueryData(followKeys.relationship(5, 7))).toBeUndefined()
   expect(client.getQueryData(adminKeys.user(5, 7))).toEqual(target)
-  expect(client.getQueryState(['public-collections', 'discovery', 1, 20])?.isInvalidated).toBe(false)
+  expect(client.getQueryData(['public-collections', 'discovery', 1, 20])).toBeUndefined()
+  expect(client.getQueryData(['movies', 'detail', '550'])).toBe('untouched movie')
 })
 
 it.each(['username', 'role'] as const)('admin %s edits avoid graph-wide count/list resets', async kind => {

@@ -1,5 +1,7 @@
 # React frontend architecture — Milestone 1
 
+**Current social branch (2026-11-27):** implemented routes include public `/collections`, `/collections/:id`, `/users/:id`, `/users/:id/followers`, `/users/:id/following`, authenticated `/activity`, and private-profile activity controls. Public profiles distinguish visible public reviews from opt-in shared activity; collection/review/activity pagination uses separate parameters. Query families remain isolated and cancellable, with confirmed-write synchronization and session cleanup. Admin eligibility changes refresh public identity, collections, reviews, relationships and activity, including unresolved reads. See [social contracts](../api/social-contracts.md) and [integrated audit/manual checklist](../development/m4.7-social-acceptance-audit.md). All 426 frontend tests/lint/type/build pass; browser/responsive/keyboard and developer sign-off remain open. No browser control was used. Historical route/OAuth examples below are not the current full route or implemented Firebase feature inventory; `App.tsx` and current auth contracts are authoritative.
+
 M7.6 adds lazy administrator Movies list and metadata detail routes, using owner-scoped management queries and existing shared UI. Refresh retains the loaded metadata while pending and invalidates affected management and insight queries after success. See the [management contract](../api/admin-movies.md).
 
 **Status:** Authentication and the full movie discovery vertical slice are implemented.

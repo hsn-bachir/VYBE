@@ -25,11 +25,32 @@ export const publicCollectionMoviesOptions = (id: number, page: number) => query
   queryKey: publicCollectionKeys.movies(id, page), queryFn: ({ signal }) => publicCollectionMovies(id, page, signal), enabled: valid(id, page),
 })
 
-export const publicCreatorFilter = (owner: number) => ({ predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown } }) =>
-  query.queryKey[0] === 'public-collections' && (query.queryKey[1] === 'discovery' && (!query.state.data || (query.state.data as PublicCollectionsResponse).data.some(collection => collection.creator.id === owner))
+export const publicCreatorFilter = (owner: number) => ({ predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown; fetchStatus?: string } }) =>
+  query.queryKey[0] === 'public-collections' && (query.queryKey[1] === 'discovery' && (!query.state.data || query.state.fetchStatus === 'fetching' || (query.state.data as PublicCollectionsResponse).data.some(collection => collection.creator.id === owner))
     || query.queryKey[1] === 'author' && query.queryKey[2] === owner
     || query.queryKey[1] === 'collection' && query.queryKey.length === 3 && (query.state.data as PublicCollection | undefined)?.creator?.id === owner),
 })
+
+export async function refreshPublicCreator(client: QueryClient, owner: number, current: () => boolean, eligibility: boolean) {
+  if (!current()) return false
+  const filter = { predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown; fetchStatus?: string } }) => {
+    if (query.queryKey[0] !== 'public-collections') return false
+    if (query.queryKey[1] === 'discovery') return eligibility || publicCreatorFilter(owner).predicate(query)
+    if (query.queryKey[1] === 'author') return query.queryKey[2] === owner
+    if (query.queryKey[1] !== 'collection') return false
+    const detail = client.getQueryData<PublicCollection>(publicCollectionKeys.detail(Number(query.queryKey[2])))
+    // Movie and not-yet-resolved detail reads carry no creator identity themselves.
+    return !detail || detail.creator.id === owner
+  } }
+  await client.cancelQueries(filter)
+  if (!current()) return false
+  // Compute matches before removing detail data needed to identify movie-page owners.
+  const affected = client.getQueryCache().findAll(filter).map(query => query.queryHash)
+  const exact = { predicate: (query: { queryHash: string }) => affected.includes(query.queryHash) }
+  client.removeQueries({ ...exact, type: 'inactive' })
+  void client.resetQueries({ ...exact, type: 'active' })
+  return true
+}
 
 // Reset active observers as well as evicting inactive entries: removal alone can leave
 // an observer rendering its old result. Cancellation prevents late responses restoring it.

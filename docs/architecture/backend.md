@@ -1,5 +1,7 @@
 # Backend architecture — Core and Catalog
 
+**Current social branch (2026-11-27):** M4 public identity, public custom collection discovery/detail/movies, follow graph, default-off activity sharing, transactional recording, authorized Following/public-profile activity and independent public-profile reviews are implemented in Core. Public resources are explicit projections; SQL eligibility/source checks and bounded Catalog enrichment preserve privacy. M4.7 corrects fresh public collection authorization after enrichment; read handlers hold no transaction across external I/O. See [social contracts](../api/social-contracts.md) and [integrated audit](../development/m4.7-social-acceptance-audit.md) for exact full three-engine verification, defects and remaining manual/CI/deployment gates. No Catalog/authentication/ranking architecture change; these unmerged branch results do not imply release acceptance. Historical milestone examples below predate these additions.
+
 M7.6 adds administrator movie-management routes through the existing Core HTTP adapter. Catalog owns local search, pagination, freshness and explicit refresh. Core owns permissions, CSRF, write throttling and refresh audits. The existing Catalog detail lock, normalizer and persistence path serve manual refresh. See the [management contract](../api/admin-movies.md).
 
 **Status:** Core authentication, public movie forwarding, the independent Catalog and React discovery are implemented.

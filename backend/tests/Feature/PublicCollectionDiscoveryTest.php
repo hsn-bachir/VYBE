@@ -126,7 +126,7 @@ class PublicCollectionDiscoveryTest extends TestCase
             ->assertJsonPath('data.0.movie_count', 4)->assertJsonPath('meta.total_results', 50);
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
-        $this->assertLessThanOrEqual(4, count($queries));
+        $this->assertCount(8, $queries); // Four candidate reads plus fresh rows/creator/previews/count after Catalog.
         Http::assertSentCount(3);
         $ids = [];
         foreach (Http::recorded() as [$request]) {

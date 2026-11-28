@@ -694,6 +694,23 @@ The **developer confirmed successful manual review, rating, collection and follo
 
 **23 files: 12 modified, 11 new; no generated artifacts or secret/configuration files proposed.** HEAD remains `540e19d`; all changes remain unstaged for developer review.
 
+## M4.7 integrated technical audit — developer acceptance pending
+
+The [final technical audit and consolidated manual checklist](../development/m4.7-social-acceptance-audit.md) records the 2026-11-27 review from clean public-review checkpoint `92b6775` against foundation `36f65b2`. Objectives 8/9 have implemented functional coverage; **M4.7 is not complete**. PR #41 remains open/unmerged; read-only remote `dev` is `81bda53`.
+
+Two demonstrated defects were corrected without changing policy, schema or response fields:
+
+- Public collection discovery/author/movie reads now freshly check original collection/membership candidates, eligibility, visibility, current creator/count/previews after Catalog enrichment. Revoked candidates are excluded/404, with no refill or extra HTTP. Exact measured budgets are discovery **8 SQL**, author listing **10 SQL**, public movie page **7 SQL**; a 50-list/three-preview fixture retains three <=50-ID batches. Detail has no external I/O. Historical four-query discovery evidence above predates this security correction.
+- Admin eligibility/identity changes now cancel/reset public identity and collection discovery/author/detail/movie caches, including absent targets and unresolved reads. Eligibility changes refresh all discovery page boundaries; known unrelated creators and movie/recommendation caches are preserved. Active refresh failures do not turn confirmed writes into failures. Review/activity privacy independence is unchanged.
+
+The checkpoint reproduced **21 failing backend cases and two failing frontend cases** before correction. Final full Core runs on disposable **SQLite, PostgreSQL 18.7 and MySQL 8.4.13 each passed 965 tests, with two opt-in live Firebase skips (967 total, 9,891 assertions, zero failures)**. Frontend **426 passed/27 files**, lint/type/build passed. Unchanged Catalog SQLite **150 passed/3 SQLite numeric-migration skips (153 total, 667 assertions)**. Forty-two combined PHP Pint targets pass; all 43 changed/new PHP files pass syntax; bootstrap retains its independently reproduced five historical Pint categories. Working/combined/new-file whitespace and scoped secret/configuration review passed; no credentials or private records were output.
+
+Each network engine also passed **18 independent committed-writer collection probes** during transaction-free simulated Catalog I/O. Prior unchanged follow/recording/privacy/read concurrency evidence was reviewed, not unnecessarily repeated. Synthetic 3,000-list/100-owner EXPLAIN fixtures used existing indexes with sorting; user statistics were not refreshed after insertion, so these are not representative production cardinality/latency benchmarks. No index/migration was added. Exact commands, budgets and limitations are in the audit.
+
+Read-only local Core status confirms visibility/follow/activity migrations **Ran in batches 2/3/4**, without repeating a migration. Both development PostgreSQL containers/volumes are preserved; temporary test containers were removed. No Catalog, authentication/configuration, dependency, ranking or CI change. No browser/live-account control or commit/push/PR/branch operation.
+
+Previously developer-confirmed collection/discovery/basic activity workflows remain separate from outstanding public-review, restricted-account, interactive-spoiler, cross-account, navigation, responsive **390/768/1024/1440 px** and keyboard acceptance. MySQL CI **8.0** (local test image 8.4.13), binary-logged trigger deployment permissions, actual CI, provider/session/deployment acceptance, backups/realistic query plans and foundation integration remain open. The consolidated checklist is the developer sign-off gate for the combined M4.3-M4.7 delivery.
+
 ## Future M4 direction
 
 | Phase | Direction; not an implemented contract |
