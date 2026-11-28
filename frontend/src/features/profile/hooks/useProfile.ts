@@ -11,6 +11,7 @@ import { followIdentityFilter } from '../../follows/hooks/useFollows'
 import { refreshActivity } from '../../activity/hooks/activityCache'
 import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCache'
 import { refreshPeople } from '../../follows/hooks/peopleCache'
+import { refreshNotifications } from '../../notifications/hooks/notificationCache'
 export { profileKey } from './profileKeys'
 
 export const profileOptions = (owner: number) => queryOptions({ queryKey: profileKey(owner), queryFn: ({ signal }) => readProfile(signal), enabled: owner > 0, staleTime: 30_000, retry: false, refetchOnWindowFocus: false })
@@ -18,6 +19,7 @@ const current = (client: QueryClient, owner: number) => { const user = client.ge
 const authors = { predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === 'movies' && query.queryKey[1] === 'reviews' || query.queryKey[0] === 'me' && query.queryKey[2] === 'review' }
 export async function synchronizeProfile(client: QueryClient, owner: number, profile: Profile): Promise<boolean> {
   if (!current(client, owner) || profile.user.id !== owner) return false
+  if (!await refreshNotifications(client, () => current(client, owner), owner)) return false
   if (!await refreshActivity(client, () => current(client, owner), owner)) return false
   if (!await refreshPublicReviews(client, () => current(client, owner), owner)) return false
   if (!await refreshPeople(client, () => current(client, owner))) return false

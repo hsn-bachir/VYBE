@@ -10,6 +10,7 @@ import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCac
 import { refreshPublicCreator } from '../../collections/hooks/usePublicCollections'
 import { publicProfileKey } from '../../profile/hooks/profileKeys'
 import { refreshPeople } from '../../follows/hooks/peopleCache'
+import { refreshNotifications } from '../../notifications/hooks/notificationCache'
 import { adminIdentityMethods, adminUser, adminUsers, changeAdminUser, changeAdminPassword, createAdminUser, resendAdminInvitation, sendAdminPasswordReset, type PasswordChange, type UserChange, type UserFilters } from '../api/adminUsersApi'
 
 export const adminKeys = {
@@ -58,6 +59,9 @@ export function useAdminUserChange(owner: number) {
       if (!await refreshActivity(client, current, user.id)) return
       if (!await refreshPublicReviews(client, current, user.id)) return
       const eligibility = change.kind === 'status' || change.kind === 'edit' && change.values.email !== undefined
+      if (eligibility || change.kind === 'edit' && change.values.username !== undefined) {
+        if (!await refreshNotifications(client, current, user.id, eligibility)) return
+      }
       if (eligibility || change.kind === 'edit' && change.values.username !== undefined) {
         if (!await refreshPeople(client, current)) return
         if (!await refreshPublicCreator(client, user.id, current, eligibility)) return

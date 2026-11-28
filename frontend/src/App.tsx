@@ -17,6 +17,7 @@ const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/Mo
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
 const FollowingActivityPage = lazy(() => import('./features/activity/pages/FollowingActivityPage'))
+const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
 const LibraryOverviewPage = lazy(() => import('./features/library/pages/LibraryOverviewPage'))
 const FirebaseVerificationActionPage = lazy(() => import('./features/auth/pages/FirebaseVerificationActionPage').then(module => ({ default: module.FirebaseVerificationActionPage })))
 const FirebaseEmailActionPage = lazy(() => import('./features/auth/pages/FirebaseEmailActionPage').then(module => ({ default: module.FirebaseEmailActionPage })))
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/movie-nights" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense>} />
         <Route path="/movie-nights/new" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><CreateMovieNightPage /></Suspense>} />
         <Route path="/movie-nights/:nightId" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightDetailPage /></Suspense>} />
+        <Route path="/notifications" element={<Suspense fallback={<VybeLoader label="Opening notifications…" />}><NotificationsPage /></Suspense>} />
         <Route path="/activity" element={<Suspense fallback={<VybeLoader label="Opening following activity…" />}><FollowingActivityPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
         <Route element={<RequireAdmin />}>
