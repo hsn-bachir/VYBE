@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\MovieNightController;
 use App\Http\Controllers\Api\V1\MovieNightInvitationController;
 use App\Http\Controllers\Api\V1\MovieNightShortlistController;
 use App\Http\Controllers\Api\V1\MovieNightVotingController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PeopleDiscoveryController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -39,6 +40,7 @@ use App\Http\Middleware\EnsureLegacyAuthentication;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureVerifiedAccount;
 use App\Http\Middleware\PreventAuthCaching;
+use App\Services\SocialNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -131,7 +133,14 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         });
         Route::get('access', fn (Request $request) => response()->json(['data' => [
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
+            'can_read_notifications' => SocialNotificationService::canRead($request->user()),
         ]]))->middleware('throttle:library-read');
+        Route::prefix('notifications')->name('notifications.')->group(function (): void {
+            Route::get('/', [NotificationController::class, 'index'])->middleware('throttle:library-read')->name('index');
+            Route::get('unread-count', [NotificationController::class, 'unread'])->middleware('throttle:library-read')->name('unread');
+            Route::patch('read-all', [NotificationController::class, 'readAll'])->middleware('throttle:library-write')->name('read-all');
+            Route::patch('{id}/read', [NotificationController::class, 'read'])->middleware('throttle:library-write')->name('read');
+        });
         Route::get('people', PeopleDiscoveryController::class)->middleware('throttle:library-read')->name('people.index');
         Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
         Route::get('activity', [ActivityController::class, 'following'])->middleware('throttle:library-read')->name('activity.following');

@@ -790,3 +790,50 @@ Frontend commands: `npm test -- --reporter=dot`, `npm run lint`, `npx tsc -b --n
 Remaining future decisions: integrated/manual acceptance, blocking and retention effects. Public-profile review pagination is implemented in its contract above. Frontend privacy/activity presentation is implemented and awaits visual acceptance. Activity cursor/DTO/read authorization are approved and implemented above. Qualifying creation, publication/republication and rating/review edit semantics are approved in the recording slice above. Collection/follow eligibility, graph exposure and the M4.6 foundation consent/revocation schema are already approved above. Existing movie-page review behavior remains unchanged.
 
 No M4.1 schema/deployment change is required. Later additive migrations must preserve existing data and database compatibility, default private, and precede dependent Core/frontend releases. No cross-database relationships. Verify current Azure mapping before assigning IDs; historical #57 / S08-01 is not evidence of the current board state.
+
+## Social notifications backend (2026-11-28)
+
+### Ownership, storage and delivery
+
+Core owns private recipient notifications, independently of Following Activity. Only `follow` is currently supported. `social_notifications` contains an integer ID, non-null recipient/actor user FKs, kind, original creation timestamp and nullable read timestamp; no identity copies or private payloads. See [schema](../database/schema.md#social-notifications). The approved policy is one lifetime record per `(actor_id, recipient_id, kind)`: first qualifying follow unread; idempotent follow no notification query/write; unfollow retains history; refollow preserves ID, timestamp and read state. No backfill, expiry, unfollow alert or external delivery. Future UI wording is historical: "started following you."
+
+`FollowService::change` retains its sorted actor/target row locks, current permissions, savepoint-backed `firstOrCreate` and three-attempt transaction retry. Only `wasRecentlyCreated` edges invoke the notification writer. Notification `firstOrCreate` has an independent unique constraint and uses the same default connection/transaction. Unexpected errors propagate; notification failure rolls back the new edge. No Catalog/Firebase/mail/queue work occurs while locks are held.
+
+### Authorization and actor eligibility
+
+Recipients must be authenticated, verified, non-invitation-pending and active/restricted. Restricted members can read and change their own read state; initiating follows remains active-only. No client recipient ID or administrator bypass. `/me/access` retains role/status and adds boolean `can_read_notifications`, computed server-side without exposing invitation internals. Existing session revocation, CSRF and account middleware remain intact; capability is not authorization.
+
+Actor projection reuses `PublicProfileResource`: exactly numeric Core `id`, current `username`, nullable safe `avatar_url`. Actors must be verified, non-pending active/restricted users within the existing public identity ID bound. Banned/deactivated/unverified/pending actors are hidden from history, boundary/count and read mutations. Restoration retains the original timestamp/read state. Authorized physical user deletion cascades records in either user role; deactivation retains them. No new deletion endpoint or private profile/content access.
+
+### Exact API
+
+All paths below start `/api/v1/me/notifications`; private no-store applies to success/errors. Static routes precede parameterized routes. Reads use `library-read` (shared 120/minute/member); PATCH uses `library-write` (shared 60/minute/member), session cookies and CSRF. Unsupported query/body fields/files, arrays and malformed identifiers return 422. IDs/boundaries are canonical decimal **strings**, range `1..9223372036854775807` (common signed 64-bit range); no signs, whitespace, zeroes, leading zeroes or exponents.
+
+| Method/path | Input | Success |
+| --- | --- | --- |
+| GET `/` | Only `per_page` integer 1..50 (default 20), optional `before_id` string | Exact list envelope below |
+| GET `/unread-count` | No query/body | `{"data":{"unread_count":1,"read_through_id":"145"}}` |
+| PATCH `/{id}/read` | No query/body | 204; repeated reads preserve original timestamp |
+| PATCH `/read-all` | Only JSON object `{"through_id":"145"}`, no query | 204; set-based update |
+
+Synthetic list response:
+
+```json
+{"data":[{"id":"145","kind":"follow","actor":{"id":17,"username":"movie_fan","avatar_url":null},"created_at":"2026-11-28T10:00:00.000000Z","read_at":null}],"meta":{"per_page":20,"next_before_id":null,"read_through_id":"145"}}
+```
+
+Recipient ownership and actor eligibility precede SQL pagination. History orders ID descending and reads at most `per_page + 1`; `next_before_id` is the final returned ID only when another row exists. Actor identities are joined in one bounded query, never per-row queries. `read_through_id` is the highest visible ID at the boundary query, independent of the requested history page, or null for no visible records. New rows above it are excluded from that history response. The count/boundary are computed together in one aggregate statement, including read rows when finding the boundary. No total-history count is exposed.
+
+Missing, hidden and non-owned notification IDs return the identical `404 {"message":"Not found."}`. Guests receive 401; ineligible recipients 403; CSRF 419; throttling 429 with Retry-After; unexpected failures sanitized 500/INTERNAL_ERROR. Notification exception handling is named-route-scoped and preserves unrelated endpoint behavior.
+
+### Bulk boundary and concurrency semantics
+
+Both read mutations lock the current recipient user via `AccountAccess::lock` inside a retried transaction. Follow creation already locks that same recipient before allocating/inserting a notification. Bulk updates currently eligible, caller-owned unread records with `id <= through_id`; it does not reset timestamps. A writer blocked on the recipient lock inserts only after release and receives a later ID. Arrivals committed after boundary observation also remain unread when above it. Refollow never reactivates an old ID, so cannot bypass this boundary.
+
+This is an ID boundary, **not a frozen actor-eligibility snapshot**: eligibility predicates are evaluated by the read/update statements. A previously hidden actor restored before bulk execution can have an older eligible notification marked read if its ID is within the boundary. An actor still hidden at execution is untouched and may later restore as unread. History uses separate boundary/list statements and does not promise repeatable-read identities or eligibility across them. Individual availability is checked before the conditional update; subsequent concurrent eligibility changes cannot authorize an otherwise hidden update. No transaction is held across external I/O.
+
+### Frontend handoff and extension limits
+
+Frontend implementation remains pending: mount a viewer-keyed unread query only after the server capability succeeds; use existing Axios/AbortSignal/session cleanup, refresh on focus/reconnect, visible/online eligible-session polling around 30 seconds, on-demand recent history and the returned `through_id`. Keep private caches nonpersistent, cancel before account switching, and refresh notification lists/count after confirmed writes without treating refresh failure as write failure. Use the existing actor profile route, historical wording and separate read/navigation controls. No activity/movie/recommendation cache invalidation is needed from read-state operations. Navbar/history/responsive/manual acceptance is not verified by this backend stage.
+
+Future Movie Night invitation/cancellation/finalization or moderation integrations require separate team-approved kinds, eligibility, source keys and deduplication design. The current actor/recipient/kind uniqueness cannot represent multiple distinct events. No generic payload/source platform, new channel, queue or teammate integration was introduced. The inspected live Movie Night branch at `7292040` explicitly uses pull-based invitations without notification delivery. Deployment requires the pending additive migration **before** enabling this writer; rollback removes notification history.

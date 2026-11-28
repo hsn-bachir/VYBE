@@ -118,7 +118,10 @@ class FollowService
             }
             $this->subject($id);
             // Laravel's createOrFirst uses a savepoint for uniqueness races inside this transaction.
-            UserFollow::query()->firstOrCreate($pair);
+            $relationship = UserFollow::query()->firstOrCreate($pair);
+            if ($relationship->wasRecentlyCreated) {
+                app(SocialNotificationService::class)->recordFollow($current, $id);
+            }
 
             return $this->state($current, $id, true);
         }, 3);

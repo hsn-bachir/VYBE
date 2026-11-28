@@ -254,3 +254,9 @@ Copy this into a PR description or new entry in the relevant `docs/development/*
 ```
 
 **Next action at this snapshot:** Review and approve M4.0 visibility/privacy choices, then create a focused feature branch **from current `dev`**. Check whether it already exists before `git switch -c`; do not repeat the previous branch-ordering mistakes.
+
+## Optional social notifications backend (2026-11-28)
+
+Approved optional enhancement to the social experience, separate from Following Activity and not a new mandatory PDF requirement. Implemented from clean `feature/m4-social-discovery` at `b450a147c0b8b3c9a57a5a1fbd849b6bcfc0ec2f`: recipient-owned follow history/count/read APIs, lifetime pair deduplication, atomic follow/notification persistence, eligibility filtering and additive `/me/access.can_read_notifications`. No notification frontend, provider/channel delivery, Movie Night implementation or historical backfill. See [exact contracts](docs/api/social-contracts.md#social-notifications-backend-2026-11-28), [schema](docs/database/schema.md#social-notifications) and [verification/rollout](docs/development/m4.7-social-acceptance-audit.md#social-notifications-backend-2026-11-28).
+
+Full disposable Core SQLite passed **1,084 tests, 6 skips** (two opt-in Firebase plus four network-only writer cases); PostgreSQL 18.7/MySQL 8.4.13 each passed **1,088 tests, 2 opt-in Firebase skips** (1,090 total on each engine). Additional focused tests and SQL budgets are recorded in the audit. The additive notification migration is **not applied to development**; existing development containers/records/volumes remain untouched. Frontend remains unchanged; its previous 462-pass result was not rerun in this backend-only stage. **M4.7 remains open**, including notification frontend, browser/responsive, provider/session, CI/deployment and manual acceptance. No commit, push, branch or PR action.

@@ -149,3 +149,22 @@ M2.5 adds nullable users.bio through an additive migration and stores relative m
 Core adds four private event tables with existing SQL user references and logical TMDB IDs. The vote composite FK enforces same-event shortlist membership; unique keys enforce one invite per user, one nomination per movie, and one vote per user/event. Restrictive deletion preserves referenced records. PostgreSQL timezone-aware timestamps and state/range checks are included. See [schema, state machine and proposed API](../api/movie-nights.md). No Catalog schema or existing user data changes; no event endpoints are registered in M5.0.
 
 M5.0 UTC review fix: the four Movie Night models use a shared scoped timestamp concern to write explicit UTC offsets to PostgreSQL and decode timestamp values as UTC. This includes event/RSVP and automatic audit timestamps and requires no schema or global connection changes. See the [UTC persistence contract](../api/movie-nights.md#utc-persistence-fix-m50-review).
+
+## Social notifications
+
+**Rebase-stage scope:** this section describes the follower-notification migration present in commit `0008756`, not the later moderation integration. `2026_11_29_000001_add_report_source_to_social_notifications.php` exists on the original feature branch but has not been replayed into this checkout: nullable `actor_id`, nullable `report_id` (reports FK with cascade deletion), report-source uniqueness and kind/source constraints belong to that later migration. They are not columns or constraints of the current migration. No deployment or migration application is established by this conflict resolution.
+
+Backend-only optional social enhancement, 2026-11-28. Additive migration: `backend/database/migrations/2026_11_28_000001_create_social_notifications_table.php`. Timestamp follows local activity migration and known Movie Night `2026_11_23_000001_create_movie_night_tables.php`; no filename conflict in the inspected live teammate tree (`7292040`). **Development application remains pending; no development migration executed.**
+
+| Column | Definition |
+| --- | --- |
+| id | Auto-increment integer primary key (SQLite INTEGER; network engines Laravel bigint ID) |
+| recipient_id | Non-null user ID FK, ON DELETE CASCADE |
+| actor_id | Non-null user ID FK, ON DELETE CASCADE |
+| kind | Non-null varchar(32); current writer/read APIs support only `follow` |
+| created_at | Non-null timestamp, default CURRENT_TIMESTAMP, original event time |
+| read_at | Nullable timestamp; initially null |
+
+Unique `social_notifications_pair_kind_unique(actor_id, recipient_id, kind)`; history index `social_notifications_history(recipient_id, id)`; unread index `social_notifications_unread(recipient_id, read_at, id)`. Actor-leading unique index supports actor FK cleanup; recipient-leading indexes support ownership reads/cleanup. API bounds notification IDs to signed 64-bit and serializes strings for all engines. The kind column is not a generic payload and has no enum/CHECK restriction; only the internal writer creates supported rows and current reads explicitly select `follow`.
+
+No FK to a deletable follow edge, copied identity, payload, source reference, historical backfill or expiry. Unfollow/deactivation retain history. Authorized physical user deletion cascades either role; no new hard-delete action. Migration down drops notification history and is not a data-preserving undo. Upgrade/down/reapply, defaults, pair uniqueness, non-null/FK/cascade behavior are tested only on disposable databases. See [contract and boundary policy](../api/social-contracts.md#social-notifications-backend-2026-11-28) and [acceptance evidence](../development/m4.7-social-acceptance-audit.md#social-notifications-backend-2026-11-28).
