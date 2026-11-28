@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
 use App\Http\Controllers\Api\V1\MovieController;
+use App\Http\Controllers\Api\V1\MovieReleaseCalendarController;
 use App\Http\Controllers\Api\V1\NearbyCinemaController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -38,6 +39,7 @@ Route::prefix('v1/movies')->group(function (): void {
     Route::get('{tmdb_id}/ratings', [RatingController::class, 'statistics'])->middleware('throttle:community-read');
     Route::get('{tmdb_id}/reviews', [ReviewController::class, 'index'])->middleware('throttle:community-read', PreventAuthCaching::class);
     Route::get('{tmdb_id}/sentiment', [ReviewSentimentController::class, 'summary'])->middleware('throttle:community-read');
+    Route::get('{tmdb_id}/calendar.ics', MovieReleaseCalendarController::class)->middleware('throttle:community-read');
     Route::get('popular', [MovieController::class, 'popular']);
     Route::get('discover', [MovieController::class, 'discover']);
     Route::get('search', [MovieController::class, 'search']);

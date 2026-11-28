@@ -13,6 +13,7 @@ import { MovieImage } from '../components/MovieImage'
 import { MovieGrid } from '../components/MovieGrid'
 import { MovieDetailsSkeleton } from '../components/MovieDetailsSkeleton'
 import { MovieRating } from '../components/MovieRating'
+import { ReleaseCalendarAction } from '../components/ReleaseCalendarAction'
 import { MovieState } from '../components/MovieState'
 import { useMovieDetails, useMovieExperience, validMovieId } from '../hooks/useMovies'
 import { trailerEmbed } from '../lib/trailer'
@@ -41,6 +42,7 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
           {movie.genres.length > 0 && <ul className="genre-list" aria-label="Genres">{movie.genres.map(genre => <li key={genre.id}>{genre.name}</li>)}</ul>}
           {trailer && <Button className="trailer-cta" onClick={() => setPlaying(true)}><span aria-hidden="true">▶</span> Watch {trailer.type === 'Teaser' ? 'Teaser' : 'Trailer'}</Button>}
           <LibraryActions id={movie.tmdb_id} title={movie.title} />
+          <ReleaseCalendarAction movie={movie} />
         </div>
       </div>
     </section>
