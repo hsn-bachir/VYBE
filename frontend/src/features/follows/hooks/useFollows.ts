@@ -7,6 +7,7 @@ import { publicPage, publicPerPage } from '../../collections/api/publicCollectio
 import { changeFollow, readFollowCounts, readFollowPage, readFollowRelationship } from '../api/followsApi'
 import type { FollowDirection, FollowPage } from '../types/follow.types'
 import { refreshActivity } from '../../activity/hooks/activityCache'
+import { refreshPeople } from './peopleCache'
 
 export const followKeys = {
   counts: (id: number) => ['public-follows', 'counts', id] as const,
@@ -41,6 +42,7 @@ export function refreshFollowEligibility(client: QueryClient, current: () => boo
 }
 export async function synchronizeFollows(client: QueryClient, viewer: number, id: number, current: () => boolean) {
   if (!await refreshActivity(client, current)) return false
+  if (!await refreshPeople(client, current)) return false
   return reset(client, { predicate: ({ queryKey: key }) => key[0] === 'public-follows' && (key[1] === 'counts' && [viewer, id].includes(Number(key[2]))
     || key[1] === 'followers' && key[2] === id || key[1] === 'following' && key[2] === viewer)
     || key[0] === 'me' && key[1] === viewer && key[2] === 'following' && key[3] === id }, current)
@@ -55,7 +57,9 @@ export function followMutationOptions(client: QueryClient, viewer: number, id: n
       if (await synchronizeFollows(client, viewer, id, () => current(operation)) && current(operation)) confirmed(operation.follow)
     },
     onError: async (error: unknown, operation: FollowChange) => {
-      if (current(operation) && axios.isAxiosError(error) && error.response?.status === 403) {
+      if (current(operation) && axios.isAxiosError(error) && [401, 403, 404].includes(error.response?.status ?? 0)) {
+        await refreshPeople(client, () => current(operation))
+        if (!current(operation)) return
         await client.invalidateQueries({ queryKey: followKeys.relationship(viewer, id), exact: true })
       }
     },

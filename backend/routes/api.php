@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\MovieNightInvitationController;
 use App\Http\Controllers\Api\V1\MovieNightShortlistController;
 use App\Http\Controllers\Api\V1\MovieNightVotingController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PeopleDiscoveryController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PublicCollectionController;
 use App\Http\Controllers\Api\V1\PublicProfileController;
@@ -131,6 +132,7 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('access', fn (Request $request) => response()->json(['data' => [
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');
+        Route::get('people', PeopleDiscoveryController::class)->middleware('throttle:library-read')->name('people.index');
         Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
         Route::get('activity', [ActivityController::class, 'following'])->middleware('throttle:library-read')->name('activity.following');
         Route::get('activity-privacy', [ActivityPrivacyController::class, 'show'])->middleware('throttle:library-read')->name('activity-privacy.show');

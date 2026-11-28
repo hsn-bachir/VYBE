@@ -585,6 +585,115 @@ class ActivityFeedTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['message' => 'Too many requests.']);
     }
 
+    public static function categoryReads(): array
+    {
+        return [['review', false], ['rating', false], ['collection', false], ['review', true], ['rating', true], ['collection', true]];
+    }
+
+    #[DataProvider('categoryReads')]
+    public function test_category_filters_before_cursor_selection_and_catalog(string $kind, bool $public): void
+    {
+        $actor = $this->actor();
+        $viewer = User::factory()->create();
+        $this->follow($viewer, $actor);
+        $older = $this->activityFixture($actor, $kind, 550);
+        $newer = $this->activityFixture($actor, $kind, 560);
+        $this->activityFixture($actor, $kind === 'review' ? 'rating' : 'review', 999);
+        if (! $public) {
+            $this->actingAs($viewer, 'web');
+        }
+        $url = $public ? $this->publicUrl($actor) : self::FEED;
+        $first = $this->get($url.'?kind='.$kind.'&per_page=1')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.kind', $kind)->assertJsonPath('data.0.id', $newer['id']);
+        $cursor = $first->json('meta.next_cursor');
+        $this->assertSame($newer['id'], ActivityCursor::decode($cursor));
+        $this->assertSame($kind === 'collection' ? [562, 561, 560] : [560], $this->batches[0]);
+        $this->get($url.'?kind='.$kind.'&per_page=1&cursor='.$cursor)->assertOk()->assertJsonPath('data.0.id', $older['id'])
+            ->assertJsonPath('meta.next_cursor', null);
+        $this->get($url)->assertOk()->assertJsonCount(3, 'data');
+    }
+
+    public static function invalidCategories(): array
+    {
+        return [['all'], ['reviews'], ['REVIEW'], [''], ['rat%20ing'], ['0'], ['%5B%5D'], ['review&kind[]=rating']];
+    }
+
+    #[DataProvider('invalidCategories')]
+    public function test_invalid_categories_are_rejected_on_both_endpoints(string $kind): void
+    {
+        $viewer = User::factory()->create();
+        $this->actingAs($viewer, 'web');
+        foreach ([self::FEED, $this->publicUrl($viewer)] as $url) {
+            $this->get($url.'?kind='.$kind)->assertUnprocessable()->assertJsonValidationErrors('kind');
+        }
+        $this->assertSame([], $this->batches);
+    }
+
+    #[DataProvider('categoryReads')]
+    public function test_filtered_revocation_keeps_short_page_boundary_without_refilling(string $kind, bool $public): void
+    {
+        $actor = $this->actor();
+        $viewer = User::factory()->create();
+        $this->follow($viewer, $actor);
+        $this->activityFixture($actor, $kind, 550);
+        $newer = $this->activityFixture($actor, $kind, 560);
+        $this->catalog(function () use ($newer): void {
+            $newer['source']->delete();
+        });
+        if (! $public) {
+            $this->actingAs($viewer, 'web');
+        }
+        $response = $this->get(($public ? $this->publicUrl($actor) : self::FEED).'?kind='.$kind.'&per_page=1')->assertOk()->assertJsonPath('data', []);
+        $this->assertSame($newer['id'], ActivityCursor::decode($response->json('meta.next_cursor')));
+        $this->assertCount(1, $this->batches);
+    }
+
+    public function test_filter_is_rechecked_when_an_original_activity_changes_kind_during_catalog(): void
+    {
+        $actor = $this->actor();
+        $review = $this->activityFixture($actor, 'review', 550);
+        $rating = $actor->movieRatings()->create(['tmdb_id' => 550, 'rating' => 4]);
+        $this->catalog(function () use ($review, $rating) {
+            DB::table('social_activities')->where('id', $review['id'])->update(['kind' => 'rating', 'source_id' => $rating->id]);
+        });
+        $this->get($this->publicUrl($actor).'?kind=review')->assertOk()->assertJsonPath('data', []);
+    }
+
+    public function test_cursor_can_be_reused_as_an_id_boundary_in_another_category(): void
+    {
+        $actor = $this->actor();
+        $oldRating = $this->activityFixture($actor, 'rating', 550);
+        $review = $this->activityFixture($actor, 'review', 551);
+        $this->activityFixture($actor, 'rating', 552);
+        $this->get($this->publicUrl($actor).'?kind=rating&cursor='.ActivityCursor::encode($review['id']))->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $oldRating['id']);
+    }
+
+    #[DataProvider('categoryReads')]
+    public function test_filtered_query_and_catalog_budgets_are_bounded(string $kind, bool $public): void
+    {
+        $actor = $this->actor();
+        $viewer = User::factory()->create();
+        $this->follow($viewer, $actor);
+        for ($i = 0; $i < 50; $i++) {
+            $this->activityFixture($actor, $kind, 1000 + $i * 3);
+        }
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $service = app(ActivityReadService::class);
+        $result = $public ? $service->profile($actor->id, 50, null, $kind) : $service->following($viewer, 50, null, $kind);
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+        $this->assertCount(50, $result['entries']);
+        $this->assertCount($kind === 'collection' ? 6 : 4, $queries);
+        $this->assertCount($kind === 'collection' ? 3 : 1, $this->batches);
+        $this->assertCount($kind === 'collection' ? 150 : 50, array_unique(array_merge(...$this->batches)));
+        $this->catalog();
+        $empty = $service->profile($actor->id, 20, null, $kind === 'review' ? 'rating' : 'review');
+        $this->assertCount(0, $empty['entries']);
+        Http::assertNothingSent();
+    }
+
     public function test_unexpected_public_failure_is_sanitized_without_accept_header(): void
     {
         $this->mock(ActivityReadService::class)->shouldReceive('profile')->andThrow(new \RuntimeException('Private SQL/config diagnostic'));

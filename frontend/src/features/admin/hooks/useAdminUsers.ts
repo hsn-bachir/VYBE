@@ -9,6 +9,7 @@ import { refreshActivity } from '../../activity/hooks/activityCache'
 import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCache'
 import { refreshPublicCreator } from '../../collections/hooks/usePublicCollections'
 import { publicProfileKey } from '../../profile/hooks/profileKeys'
+import { refreshPeople } from '../../follows/hooks/peopleCache'
 import { adminIdentityMethods, adminUser, adminUsers, changeAdminUser, changeAdminPassword, createAdminUser, resendAdminInvitation, sendAdminPasswordReset, type PasswordChange, type UserChange, type UserFilters } from '../api/adminUsersApi'
 
 export const adminKeys = {
@@ -58,6 +59,7 @@ export function useAdminUserChange(owner: number) {
       if (!await refreshPublicReviews(client, current, user.id)) return
       const eligibility = change.kind === 'status' || change.kind === 'edit' && change.values.email !== undefined
       if (eligibility || change.kind === 'edit' && change.values.username !== undefined) {
+        if (!await refreshPeople(client, current)) return
         if (!await refreshPublicCreator(client, user.id, current, eligibility)) return
         const identity = { queryKey: publicProfileKey(user.id), exact: true }
         await client.cancelQueries(identity)

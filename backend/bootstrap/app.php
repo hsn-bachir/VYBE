@@ -24,12 +24,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/v1/me/*') ? null : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $e) => $request->is('api/v1/movies/*', 'api/v1/me/*', 'api/v1/admin/*', 'api/v1/auth/invitations/*', 'api/v1/auth/password/*') || $request->routeIs('public-profile.show', 'public-collections.*', 'follows.*', 'activity.*', 'public-profile-reviews.*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $e) => $request->is('api/v1/movies/*', 'api/v1/me/*', 'api/v1/admin/*', 'api/v1/auth/invitations/*', 'api/v1/auth/password/*') || $request->routeIs('public-profile.show', 'public-collections.*', 'follows.*', 'activity.*', 'public-profile-reviews.*', 'people.*') || $request->expectsJson());
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
             if ($request->routeIs('follows.*', 'activity-privacy.*') && $response->getStatusCode() === 419) {
                 return response()->json(['message' => 'CSRF token mismatch.'], 419)->header('Cache-Control', 'no-store, private');
             }
-            if ($request->routeIs('public-profile.show', 'public-collections.*', 'follows.*', 'activity-privacy.*', 'activity.*', 'public-profile-reviews.*')) {
+            if ($request->routeIs('public-profile.show', 'public-collections.*', 'follows.*', 'activity-privacy.*', 'activity.*', 'public-profile-reviews.*', 'people.*')) {
                 $response->headers->set('Cache-Control', 'no-store, private');
                 if ($response->getStatusCode() === 404) {
                     return response()->json(['message' => 'Not found.'], 404)->header('Cache-Control', 'no-store, private');

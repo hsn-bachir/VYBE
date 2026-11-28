@@ -16,14 +16,14 @@ class ActivityReadService
 {
     public function __construct(private MovieCatalogClient $catalog) {}
 
-    public function following(User $viewer, int $perPage, ?string $boundary): array
+    public function following(User $viewer, int $perPage, ?string $boundary, ?string $kind = null): array
     {
-        return $this->page($viewer, null, $perPage, $boundary);
+        return $this->page($viewer, null, $perPage, $boundary, $kind);
     }
 
-    public function profile(int $subject, int $perPage, ?string $boundary): array
+    public function profile(int $subject, int $perPage, ?string $boundary, ?string $kind = null): array
     {
-        return $this->page(null, $subject, $perPage, $boundary);
+        return $this->page(null, $subject, $perPage, $boundary, $kind);
     }
 
     private function authorize(?User $viewer, ?int $subject): void
@@ -44,7 +44,7 @@ class ActivityReadService
         abort_unless($current->hasVerifiedEmail() && ! $current->invitation_pending, 403, 'Your account is not verified.');
     }
 
-    private function eligible(?int $viewer, ?int $subject): Builder
+    private function eligible(?int $viewer, ?int $subject, ?string $kind = null): Builder
     {
         $query = DB::table('social_activities as a')->join('users as actor', 'actor.id', '=', 'a.user_id')
             ->join('user_activity_settings as settings', 'settings.user_id', '=', 'actor.id')
@@ -64,6 +64,9 @@ class ActivityReadService
                     ->orWhere(fn (Builder $q) => $q->where('a.kind', 'rating')->where('settings.share_ratings', true)->whereNotNull('rating.id'))
                     ->orWhere(fn (Builder $q) => $q->where('a.kind', 'collection')->where('settings.share_collections', true)->whereNotNull('collection.id'));
             });
+        if ($kind !== null) {
+            $query->where('a.kind', $kind);
+        }
         if ($subject !== null) {
             return $query->where('a.user_id', $subject);
         }
@@ -82,13 +85,13 @@ class ActivityReadService
             ->selectSub(DB::table('collection_movies')->selectRaw('COUNT(*)')->whereColumn('collection_id', 'collection.id'), 'movie_count');
     }
 
-    private function previews(Collection $rows, ?int $viewer, ?int $subject): Collection
+    private function previews(Collection $rows, ?int $viewer, ?int $subject, ?string $kind): Collection
     {
         $ids = $rows->where('kind', 'collection')->pluck('id')->all();
         if ($ids === []) {
             return collect();
         }
-        $eligible = $this->eligible($viewer, $subject)->whereIn('a.id', $ids)->where('a.kind', 'collection')->select('a.source_id');
+        $eligible = $this->eligible($viewer, $subject, $kind)->whereIn('a.id', $ids)->where('a.kind', 'collection')->select('a.source_id');
         $ranked = DB::table('collection_movies as movie')->joinSub($eligible, 'eligible', 'eligible.source_id', '=', 'movie.collection_id')
             ->select(['movie.collection_id', 'movie.tmdb_id'])
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY movie.collection_id ORDER BY movie.created_at DESC, movie.id DESC) AS position');
@@ -96,11 +99,11 @@ class ActivityReadService
         return DB::query()->fromSub($ranked, 'previews')->where('position', '<=', 3)->orderBy('position')->get()->groupBy('collection_id');
     }
 
-    private function page(?User $viewer, ?int $subject, int $perPage, ?string $boundary): array
+    private function page(?User $viewer, ?int $subject, int $perPage, ?string $boundary, ?string $kind): array
     {
         // HTTP handlers call this without a transaction; never keep a snapshot/lock across Catalog I/O.
         $this->authorize($viewer, $subject);
-        $query = $this->projections($this->eligible($viewer?->id, $subject));
+        $query = $this->projections($this->eligible($viewer?->id, $subject, $kind));
         // All signed-engine IDs are below an unsigned-only boundary; do not bind an overflowing bigint there.
         if ($boundary !== null && (! ActivityCursor::beyondSignedRange($boundary) || DB::getDriverName() === 'mysql')) {
             $query->where('a.id', '<', $boundary);
@@ -108,7 +111,7 @@ class ActivityReadService
         $scanned = $query->orderByDesc('a.id')->limit($perPage + 1)->get();
         $candidates = $scanned->take($perPage);
         $next = $scanned->count() > $perPage ? ActivityCursor::encode((string) $candidates->last()->id) : null;
-        $previews = $this->previews($candidates, $viewer?->id, $subject);
+        $previews = $this->previews($candidates, $viewer?->id, $subject, $kind);
         $movieIds = $candidates->flatMap(fn ($row) => match ($row->kind) {
             'review' => [(int) $row->review_movie], 'rating' => [(int) $row->rating_movie],
             'collection' => $previews->get($row->collection_id, collect())->pluck('tmdb_id')->map(fn ($id) => (int) $id)->all(),
@@ -130,9 +133,9 @@ class ActivityReadService
         }
         // Fresh statements after all provider calls, including empty/missing/outage paths.
         $this->authorize($viewer, $subject);
-        $current = $candidates->isEmpty() ? collect() : $this->projections($this->eligible($viewer?->id, $subject))
+        $current = $candidates->isEmpty() ? collect() : $this->projections($this->eligible($viewer?->id, $subject, $kind))
             ->whereIn('a.id', $candidates->pluck('id')->all())->orderByDesc('a.id')->get();
-        $currentPreviews = $this->previews($current, $viewer?->id, $subject);
+        $currentPreviews = $this->previews($current, $viewer?->id, $subject, $kind);
 
         return ['entries' => $current->map(fn ($row) => ['row' => $row, 'metadata' => $metadata,
             'previews' => $currentPreviews->get($row->collection_id, collect())]),

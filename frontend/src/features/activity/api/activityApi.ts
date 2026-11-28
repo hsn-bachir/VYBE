@@ -3,7 +3,7 @@ import { api } from '../../../lib/api/client'
 import { publicProfileId } from '../../profile/api/publicProfileApi'
 import type { PublicProfile } from '../../profile/types/publicProfile.types'
 import type { MovieSummary } from '../../movies/types/movie.types'
-import type { Activity, ActivityPage, ActivityPrivacy, SharingField } from '../types/activity.types'
+import type { Activity, ActivityPage, ActivityPrivacy, SharingField, ActivityKind } from '../types/activity.types'
 
 const id = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const text = (value: unknown): value is string | null => value === null || typeof value === 'string'
@@ -49,12 +49,14 @@ function entry(value: Activity): Activity {
   if (value.kind !== 'rating' || !value.rating || !id(value.rating.tmdb_id) || !Number.isInteger(value.rating.rating) || value.rating.rating < 1 || value.rating.rating > 5) return unavailable()
   return { ...common, kind: 'rating', rating: { tmdb_id: value.rating.tmdb_id, rating: value.rating.rating }, movie: movie(value.movie, value.rating.tmdb_id), metadata_status: value.metadata_status }
 }
-export async function readActivity(subject: number | null, cursor: string | null, signal?: AbortSignal): Promise<ActivityPage> {
-  if (!validActivityCursor(cursor) || subject !== null && publicProfileId(String(subject)) !== subject) throw new Error('Invalid activity link.')
-  const payload = (await api.get<ActivityPage>(subject === null ? '/api/v1/me/activity' : `/api/v1/users/${subject}/activity`, { params: { per_page: 20, ...(cursor === null ? {} : { cursor }) }, signal })).data
+export const validActivityKind = (value: string | null): value is ActivityKind | null => value === null || ['review', 'rating', 'collection'].includes(value)
+export async function readActivity(subject: number | null, cursor: string | null, signal?: AbortSignal, kind: ActivityKind | null = null): Promise<ActivityPage> {
+  if (!validActivityKind(kind) || !validActivityCursor(cursor) || subject !== null && publicProfileId(String(subject)) !== subject) throw new Error('Invalid activity link.')
+  const payload = (await api.get<ActivityPage>(subject === null ? '/api/v1/me/activity' : `/api/v1/users/${subject}/activity`, { params: { per_page: 20, ...(cursor === null ? {} : { cursor }), ...(kind === null ? {} : { kind }) }, signal })).data
   if (!payload || !Array.isArray(payload.data) || payload.data.length > 20 || payload.meta?.per_page !== 20 || typeof payload.meta.metadata_unavailable !== 'boolean'
     || !(payload.meta.next_cursor === null || typeof payload.meta.next_cursor === 'string') || !validActivityCursor(payload.meta.next_cursor) || payload.meta.next_cursor !== null && payload.meta.next_cursor === cursor) return unavailable()
   const entries = payload.data.map(entry)
+  if (kind !== null && entries.some(item => item.kind !== kind)) return unavailable()
   if (subject !== null && entries.some(item => item.actor.id !== subject)) return unavailable()
   return { data: entries, meta: { per_page: 20, next_cursor: payload.meta.next_cursor, metadata_unavailable: payload.meta.metadata_unavailable } }
 }

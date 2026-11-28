@@ -1,5 +1,6 @@
 import type { MovieSummary } from '../../movies/types/movie.types'
 import type { PublicProfile } from '../../profile/types/publicProfile.types'
+export type ActivityKind = 'review' | 'rating' | 'collection'
 import type { PublicCollection } from '../../collections/types/publicCollection.types'
 
 interface ActivityIdentity { id: string; occurred_at: string; actor: PublicProfile }

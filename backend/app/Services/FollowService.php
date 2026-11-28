@@ -5,11 +5,37 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\UserFollow;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FollowService
 {
+    public function discover(User $actor, ?string $prefix, int $page, int $perPage): array
+    {
+        $current = User::query()->find($actor->id);
+        abort_unless($current, 401, 'Unauthenticated.');
+        if (! $current->canAccessAccount()) {
+            throw new HttpResponseException(response()->json(['message' => 'This account cannot access VYBE.',
+                'code' => $current->account_status === User::STATUS_BANNED ? 'ACCOUNT_BANNED' : 'ACCOUNT_DEACTIVATED'], 403)
+                ->header('Cache-Control', 'no-store, private'));
+        }
+        $this->verifiedActor($current);
+        $query = $this->eligibleUsers()->whereKeyNot($current->id)->where('users.id', '<=', 2147483647)
+            ->select(['users.id', 'users.username', 'users.avatar_url'])
+            ->selectRaw('EXISTS (SELECT 1 FROM user_follows WHERE follower_id = ? AND followed_id = users.id) AS is_following', [$current->id]);
+        if ($prefix !== null) {
+            $query->whereRaw("users.username LIKE ? ESCAPE '!'", [str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $prefix).'%']);
+        }
+        $rows = $query->orderByDesc('users.id')->paginate($perPage, ['*'], 'page', $page);
+        foreach ($rows as $member) {
+            $member->setAttribute('relationship', $this->state($current, (int) $member->id, (bool) $member->is_following));
+        }
+
+        return ['entries' => $rows->getCollection(), 'meta' => ['page' => $page, 'per_page' => $perPage,
+            'total_pages' => (int) ceil($rows->total() / $perPage), 'total_results' => $rows->total()]];
+    }
+
     private function eligibleUsers(): Builder
     {
         return User::query()->whereIn('users.account_status', [User::STATUS_ACTIVE, User::STATUS_RESTRICTED])

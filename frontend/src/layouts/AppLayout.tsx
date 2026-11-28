@@ -36,7 +36,7 @@ export function AppLayout() {
   }, [location.pathname, location.search, location.state, navigation])
   useEffect(() => {
     if (location.pathname === '/movie-nights' || location.pathname.startsWith('/movie-nights/')) { document.title = 'Movie Nights — VYBE'; return }
-    if (location.pathname === '/activity') { document.title = 'Following Activity — VYBE'; return }
+    if (location.pathname === '/activity') { document.title = 'Activity — VYBE'; return }
     if (location.pathname === '/for-you') { document.title = 'For You — VYBE'; return }
     if (/^\/users\/[^/]+\/followers$/.test(location.pathname)) { document.title = 'Followers — VYBE'; return }
     if (/^\/users\/[^/]+\/following$/.test(location.pathname)) { document.title = 'Following — VYBE'; return }

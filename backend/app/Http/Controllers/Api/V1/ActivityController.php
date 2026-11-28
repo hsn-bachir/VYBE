@@ -13,14 +13,14 @@ class ActivityController extends Controller
 {
     public function following(FeedRequest $request, ActivityReadService $service): AnonymousResourceCollection
     {
-        $result = $service->following($request->user(), (int) $request->validated('per_page', 20), $request->boundary());
+        $result = $service->following($request->user(), (int) $request->validated('per_page', 20), $request->boundary(), $request->validated('kind'));
 
         return ActivityResource::collection($result['entries'])->additional(['meta' => $result['meta']]);
     }
 
     public function profile(PublicActivityRequest $request, ActivityReadService $service): AnonymousResourceCollection
     {
-        $result = $service->profile((int) $request->validated('id'), (int) $request->validated('per_page', 20), $request->boundary());
+        $result = $service->profile((int) $request->validated('id'), (int) $request->validated('per_page', 20), $request->boundary(), $request->validated('kind'));
 
         return ActivityResource::collection($result['entries'])->additional(['meta' => $result['meta']]);
     }

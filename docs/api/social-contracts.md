@@ -475,7 +475,7 @@ Following grants no private-content privilege. Both endpoints are `Cache-Control
 
 ### Cursor contract
 
-Only `per_page` and `cursor` query fields are supported; GET bodies are rejected. `per_page` is integer 1-50, default 20. Public subject IDs retain existing positive 32-bit route validation. Reject page numbers, forged viewer/user/follow IDs, unknown parameters, arrays, empty/oversized/malformed cursors and unsupported versions.
+The original read checkpoint supported `per_page` and `cursor`; the approved optional Social Hub enhancement below adds `kind` consistently to both existing activity APIs. GET bodies are rejected. `per_page` is integer 1-50, default 20. Public subject IDs retain existing positive 32-bit route validation. Reject page numbers, forged viewer/user/follow IDs, unknown parameters, arrays, empty/oversized/malformed cursors and unsupported versions.
 
 `ActivityCursor` is a small shared validation/encoding helper because the repository had no existing cursor convention. It uses canonical unpadded base64url of `v1:<positive decimal activity ID>`, at most 31 characters. ID arithmetic/comparison never passes through floats. Boundaries permit the full unsigned BIGINT range through `18446744073709551615`, rejecting zero, leading zeros and overflow. Signed SQLite/PostgreSQL treat a boundary above their native maximum as above all stored IDs without binding an overflowing BIGINT; MySQL uses its native unsigned comparison. The opaque token is not secret, signed authorization or a permission grant: every query independently enforces scope and eligibility, even if a cursor is reused across viewers/subjects.
 
@@ -576,7 +576,7 @@ Normal development processes were started only for the missing listeners: Core 8
 
 ### Cache and session audit
 
-Private keys are `['me', viewer, 'activity', cursor]`; public keys `['public-activity', subject, cursor]`; preferences `['me', owner, 'activity-privacy']`. New queries have zero stale/GC time, no automatic retries, focus/mount revalidation and AbortSignals; no persisted storage. Existing session cleanup classifies these keys for cancellation/removal on login/logout/account switch.
+Current private keys are `['me', viewer, 'activity', kind, cursor, 20]`; public keys `['public-activity', subject, kind, cursor, 20]`; `kind=null` means all. The original checkpoint used cursor-only variants; the optional Social Hub enhancement adds category/page-size isolation. Preferences remain `['me', owner, 'activity-privacy']`. Queries have zero stale/GC time, no automatic retries, focus/mount revalidation and AbortSignals; no persisted storage. Existing session cleanup classifies these keys for cancellation/removal on login/logout/account switch.
 
 Privacy writes capture the actual current session object, check it before and after CSRF acquisition, and guard result/feedback synchronization. A late response cannot repopulate cleared owner caches. Confirmed privacy/follow/review/rating/collection/identity/admin/moderation changes cancel affected activity requests, remove inactive entries and reset active observers before refetch. Actor-specific public pages are targeted where known; personalized feeds reset because changed membership/consent can affect contents and page boundaries even if the actor was previously absent. Unknown-subject moderation resets activity reads only. The activity helper does **not** invalidate unrelated movie/recommendation/library/collection keys; original domain invalidation remains unchanged.
 
@@ -710,6 +710,72 @@ Each network engine also passed **18 independent committed-writer collection pro
 Read-only local Core status confirms visibility/follow/activity migrations **Ran in batches 2/3/4**, without repeating a migration. Both development PostgreSQL containers/volumes are preserved; temporary test containers were removed. No Catalog, authentication/configuration, dependency, ranking or CI change. No browser/live-account control or commit/push/PR/branch operation.
 
 Previously developer-confirmed collection/discovery/basic activity workflows remain separate from outstanding public-review, restricted-account, interactive-spoiler, cross-account, navigation, responsive **390/768/1024/1440 px** and keyboard acceptance. MySQL CI **8.0** (local test image 8.4.13), binary-logged trigger deployment permissions, actual CI, provider/session/deployment acceptance, backups/realistic query plans and foundation integration remain open. The consolidated checklist is the developer sign-off gate for the combined M4.3-M4.7 delivery.
+
+## Optional Social Hub enhancement (2026-11-28)
+
+**Implemented with automated verification; expanded M4.7 developer acceptance remains open.** This is an approved optional social experience enhancement, **not an additional original university requirement**. Started from clean `feature/m4-social-discovery`, `be388aa99722b0e2ba30c09ace997c9e3455f0bf`, preserving the completed technical audit and all earlier checkpoints. No migration, dependency, Catalog, Firebase, ranking or environment change.
+
+### Member-only directory and privacy
+
+`GET /api/v1/me/people?q=film&page=1&per_page=20`, named `people.index`, uses existing web/Sanctum/account-access/verification middleware, shared `library-read` (120/minute/member), `no-store, private`, and scoped sanitized JSON errors. Guests receive 401; banned/deactivated/unverified/invitation-pending viewers are denied. Active/restricted eligible viewers may browse; roles do not bypass account rules. Target SQL requires active/restricted, verified, not pending, excludes the viewer and retains the existing public ID upper bound `2147483647`. Already-followed eligible targets remain discoverable.
+
+The accepted enumeration implications include searchable public identities and filtered directory totals, **only for authenticated eligible members**. No guest directory is added. Identity discovery is independent of activity consent: a member need not share activity to appear. Following grants no private-content access.
+
+Exact response example (synthetic):
+
+```json
+{"data":[{"member":{"id":17,"username":"film_fan","avatar_url":null},"relationship":{"target_id":17,"is_following":false,"can_follow":true,"can_unfollow":false}}],"meta":{"page":1,"per_page":20,"total_pages":1,"total_results":1}}
+```
+
+`DiscoveredPersonResource` reuses exact `PublicProfileResource` and `FollowRelationshipResource` projections. No email, bio, role/status, invitation/provider information, follower counts, ratings or activity is returned. FollowService reuses current target eligibility and capability semantics with a fresh viewer lookup. Restricted viewers can unfollow existing edges but cannot initiate follows. Existing PUT/DELETE follow routes and CSRF/session protections remain unchanged; DELETE stays 204 and does not establish new follow permission.
+
+### Search and pagination
+
+- Missing `q` browses eligible other members. Explicit empty/whitespace-only `q` is **422**. Present `q` is trimmed/lowercased and must be 2-30 ASCII `[a-z0-9_]` characters; unknown fields, arrays, malformed pagination and all GET bodies (including `{}`/`[]`) are rejected.
+- Literal prefix matching uses bound `LIKE ... ESCAPE '!'`, reusing existing query conventions. `_` is literal, not wildcard; `%` and email/fuzzy/substring/full-text inputs are unsupported. Search does not apply registration uniqueness/reserved-name validation.
+- Fixed `users.id DESC` order, no popularity/personalized/relevance score. Page 1 default, `1..10000`; per-page 20 default, `1..50`. Filtering precedes totals and pagination. Eligible empty directory yields 200 with empty data and zero total pages. Offset pages may shift under concurrent registration/eligibility changes; no snapshot guarantee.
+
+### Activity category contract
+
+Both `GET /api/v1/me/activity` and `GET /api/v1/users/{id}/activity` now accept optional `kind=review|rating|collection`, in addition to existing `cursor` and `per_page`. All activity **omits** `kind`; `kind=all`, plural/unknown values and arrays are 422. Existing Laravel string trimming remains in effect. DTOs, source consent, eligibility, follow scopes, spoiler projection and no-store/error behavior are unchanged.
+
+The category predicate is applied in SQL before cursor selection and movie-ID extraction, and in fresh original-ID/source/previews revalidation after enrichment. No client filtering of a loaded page, second round/refill, recording/backfill or cursor-version change. The existing v1 token remains an exclusive ID boundary; reusing it with another category traverses that category below the boundary and confers no authorization. A revoked candidate can leave a short/empty page with the original next cursor; clients retain older/newest navigation.
+
+### Activity hub and synchronization
+
+The existing authenticated `/activity` route, component file and main navigation destination are retained. Heading/title now read Activity, with ordinary accessible Following/Discover People view links. Only the selected view mounts data queries. Following retains its heading/cards and adds All activity/Reviews/Ratings/Collections links. Empty states offer All activity/Discover People and explain that members choose sharing; zero cards does not imply zero follows.
+
+Directory URL: `/activity?view=people&q=film&people_page=2`; Following URL: `/activity?kind=review&cursor=...`. Following is default (`view=following` also accepted); generated Following links omit `view`. View switching **preserves inactive view's submitted query/page/category/cursor state**. Search submission resets only `people_page`; changing category resets only private `cursor`. APIs receive only their supported fields. Unknown/duplicate hub URL fields or invalid view show an invalid-link state without mounting either list. Direct URL/history behavior uses React Router search parameters; existing safe `/activity` return whitelists retain directory queries on profile return.
+
+Search is submitted by Search/Enter; drafts never trigger live requests. One-character draft displays a two-character hint, submission is rejected locally, and Clear omits `q` and resets people pagination. Submitting the same valid first-page search explicitly refetches. Existing AppLayout focus/scroll conventions are preserved; no per-keystroke URL/focus changes were introduced.
+
+People cards reuse Avatar, public profile links, Button, MovieState, MoviePagination and semantic CSS. Identity link and follow control are siblings. `FollowButton` is shared with the existing public profile wrapper: the profile still owns its existing relationship query, while directory controls use only the listing relationship. No per-card relationship/count GETs. Pending mutations share existing viewer/target mutation keys; direct controls and feedback are disabled/confirmed using current policy.
+
+People keys: `['me', viewer, 'people', normalizedQueryOrNull, page, 20]`, zero stale/GC duration, no retries, mount/focus revalidation, AbortSignals and no persistence. Confirmed follow/unfollow, profile username/avatar and admin relevant identity/eligibility changes cancel obsolete reads, evict inactive directory entries and reset active observers. Refresh covers empty pages and targets previously absent from searches. Authoritative 401/403/404 mutation failures refresh directory state; other failed writes preserve valid data. No optimistic `can_follow=true` is inferred from DELETE 204; listing revalidation supplies capabilities. Refresh failures do not turn confirmed writes into failures. Session transition cleanup and exact-session mutation guards prevent late old-account responses/feedback. Activity preference mutations do **not** invalidate people discovery or independent public reviews. No unrelated movie/library/recommendation invalidation is added.
+
+### Actual automated evidence and limits
+
+| Check | Result |
+| --- | --- |
+| New people backend | **47 passed, 380 assertions** on SQLite; included on both network engines |
+| Activity filtering | **28 additional cases** in ActivityFeedTest; original 110 cases/assertions retained |
+| Full Core SQLite | **1,040 passed, 2 opt-in Firebase skipped; 1,042 total, 10,674 assertions** |
+| Full Core PostgreSQL 18.7 | **1,040 passed, 2 skipped; 1,042 total, 10,676 assertions** |
+| Full Core MySQL 8.4.13 | **1,040 passed, 2 skipped; 1,042 total, 10,676 assertions** |
+| Frontend | **462 passed / 28 files**, including 36 new hub/directory/filter/cache tests; existing 426 preserved |
+| Lint / TypeScript / production build | Passed |
+| Targeted PHP checks | Ten Pint targets pass; all eleven changed/new PHP files pass syntax. Bootstrap retains the same five pre-existing Pint categories as an independent HEAD copy |
+| Whitespace | Working/new-file checks passed |
+
+Network preflight verifies actual database/driver/version and disposable target before full PHPUnit; the new in-suite PDO driver/database assertions independently verify the execution target. Those two additional network database assertions explain assertion-total differences. Full suites include existing auth/review/moderation/collection/follow/recommendation/privacy regressions. Test transports are fakes, not live provider acceptance. No diagnostic clock override, skipped regression or weakened assertion was introduced.
+
+Measured directory service budgets: nonempty sizes 1/20/50 **3 SQL** (fresh viewer/count/rows with relationship EXISTS); empty **2 SQL**. Authenticated serialized 50-row endpoint **4 SQL** in disposable session fixtures (deployment-specific session/authentication storage overhead is excluded), including middleware's fresh viewer read; no resource lazy loads. Directory makes **zero Catalog requests**. Filtered reviews/ratings on both audiences at 50 rows measure **4 domain SQL / 1 summary request**; collections **6 domain SQL / 3 bounded summary requests** for 150 distinct preview IDs. Empty filtered results send no HTTP. Provider batches are at most 50 IDs with no user/review data.
+
+Disposable SQLite 3.53.4, PostgreSQL 18.7 and MySQL 8.4.13 EXPLAIN probes used **3,000 synthetic users and 3,000 mixed activities/100 actors**, with refreshed statistics on every involved table. Browse/search yielded the same 2,824/283 eligible totals. Directory result queries used primary-key descending/range scans and follow-pair lookup/subplans; absent-prefix count used a PostgreSQL sequential scan, SQLite primary-key scan and MySQL username index. Actor activity used the actor/order index; Following used actor/follow/source indexes with sorting on network engines and an activity scan on SQLite. The probe's repeated movie IDs yielded one batch per filtered page; distinct-ID maximum budgets are measured separately by project tests above. Bounded rows/statements do **not** guarantee bounded database work. These are synthetic functional/query-plan observations, not production benchmarks. No speculative index is added; large directories/deep offsets, prefix-selectivity/collations and sparse-category feed scans remain performance gates.
+
+Commands from `backend`: process-only testing/memory SQLite/empty DB_URL and `php -d extension=gd -d extension=exif vendor/phpunit/phpunit/phpunit`; focused command adds `tests/Feature/PeopleDiscoveryTest.php tests/Feature/ActivityFeedTest.php`. Temporary network harness invocations were `& (Join-Path $env:TEMP 'vybe-social-hub-engine-verification.ps1') -Engine pgsql` / `-Engine mysql`, using verified `vybe_social_hub_test`, random loopback ports, tmpfs, in-memory generated credentials and the same full PHPUnit command (PostgreSQL adds `pdo_pgsql`). A temporary guarded SQLite TestCase ran the matching plans in memory. Task-created containers/scripts were removed afterward; both development containers/volumes and records are preserved. MySQL test image has binary logging off; MySQL 8.0/Linux CI, trigger deployment privileges, real provider/session checks and the expanded manual checklist remain open. Catalog source/configuration is unchanged; its previous 150-pass/3-SQLite-skip baseline was not rerun or newly claimed here.
+
+Frontend commands: `npm test -- --reporter=dot`, `npm run lint`, `npx tsc -b --noEmit`, `npm run build`. No browser automation resumed and no responsive/keyboard/interactive acceptance is claimed. See the [expanded M4.7 audit/checklist](../development/m4.7-social-acceptance-audit.md#optional-social-hub-enhancement--expanded-acceptance-2026-11-28) for exact inventory, acceptance actions and final Git state. This optional enhancement does not mark M4.7 complete or authorize a commit/push/PR.
 
 ## Future M4 direction
 

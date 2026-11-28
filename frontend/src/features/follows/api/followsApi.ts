@@ -2,9 +2,29 @@ import axios from 'axios'
 import { api } from '../../../lib/api/client'
 import { publicProfileId } from '../../profile/api/publicProfileApi'
 import { publicPage, publicPerPage } from '../../collections/api/publicCollectionsApi'
-import type { FollowCounts, FollowDirection, FollowPage, FollowRelationship } from '../types/follow.types'
+import type { FollowCounts, FollowDirection, FollowPage, FollowRelationship, PeoplePage } from '../types/follow.types'
 
 const validId = (id: number) => publicProfileId(String(id)) === id
+export const normalizePeopleQuery = (query: string) => query.trim().toLowerCase()
+export const validPeopleQuery = (query: string | null) => query === null || /^[a-z0-9_]{2,30}$/.test(query)
+export function peopleFailure(error: unknown) {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  if (status === 429) return followFailure(error)
+  if (status === 401 || status === 403) return { ...followFailure(error), title: 'People access changed' }
+  if (status === 422) return { title: 'Invalid people search', message: 'Check the username prefix and page number.', retry: false }
+  if (status === 404) return { title: 'People discovery unavailable', message: 'People discovery is not available right now.', retry: false }
+  return { title: 'People couldn’t load', message: 'Please try again when your connection is ready.', retry: true }
+}
+export async function readPeople(query: string | null, page: number, signal?: AbortSignal): Promise<PeoplePage> {
+  if (!validPeopleQuery(query) || publicPage(String(page)) !== page) throw new Error('Invalid people search.')
+  const payload = (await api.get<PeoplePage>('/api/v1/me/people', { params: { ...(query === null ? {} : { q: query }), page, per_page: 20 }, signal })).data
+  if (!payload || !Array.isArray(payload.data) || payload.data.length > 20 || payload.meta?.page !== page || payload.meta.per_page !== 20 || ![payload.meta.total_pages, payload.meta.total_results].every(value => Number.isSafeInteger(value) && value >= 0)) throw new Error('People discovery is unavailable.')
+  return { data: payload.data.map(item => {
+    const member = item?.member
+    if (!member || !validId(member.id) || typeof member.username !== 'string' || !(member.avatar_url === null || typeof member.avatar_url === 'string')) throw new Error('People discovery is unavailable.')
+    return { member: { id: member.id, username: member.username, avatar_url: member.avatar_url }, relationship: relationship(item.relationship, member.id) }
+  }), meta: { page, per_page: 20, total_pages: payload.meta.total_pages, total_results: payload.meta.total_results } }
+}
 function target(id: number) { if (!validId(id)) throw new Error('Invalid member link.') }
 function relationship(data: FollowRelationship, id: number): FollowRelationship {
   if (!data || data.target_id !== id || [data.is_following, data.can_follow, data.can_unfollow].some(value => typeof value !== 'boolean')) throw new Error('Relationship unavailable.')
