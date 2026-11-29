@@ -9,7 +9,7 @@
   --distance-base: 8px;
   --movie-image-shade: linear-gradient(90deg, var(--color-background) 0%, color-mix(in srgb, var(--color-background) 85%, transparent) 22%, color-mix(in srgb, var(--color-background) 12%, transparent) 80%);
 }
-.app-layout { max-width: 1440px; padding-inline: clamp(1.25rem, 4vw, 4rem); }
+.app-layout { width: 100%; max-width: none; padding-inline: clamp(1.25rem, 4vw, 4rem); }
 .app-header { min-height: 104px; border-bottom-color: color-mix(in srgb, var(--color-border) 65%, transparent); }
 .app-header .vybe-logo-full { height: 38px; }
 .app-header .brand:hover { transform: none; opacity: .85; }
