@@ -14,7 +14,7 @@ class NotificationController extends Controller
 {
     public function index(NotificationRequest $request, SocialNotificationService $service): AnonymousResourceCollection
     {
-        $result = $service->history($request->user(), (int) $request->validated('per_page', 20), $request->validated('before_id'));
+        $result = $service->history($request->user(), (int) $request->validated('per_page', 20), $request->validated('before_id'), $request->validated('category', 'all'));
 
         return SocialNotificationResource::collection($result['entries'])->additional(['meta' => $result['meta']]);
     }

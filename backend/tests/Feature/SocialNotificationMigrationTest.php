@@ -11,6 +11,13 @@ use Tests\MigrationTestCase;
 
 class SocialNotificationMigrationTest extends MigrationTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // These unchanged assertions exercise the original six-column migration.
+        (require database_path('migrations/2026_11_29_000001_add_report_source_to_social_notifications.php'))->down();
+    }
+
     public function test_upgrade_indexes_rollback_and_no_backfill_preserve_existing_records(): void
     {
         $migration = require database_path('migrations/2026_11_28_000001_create_social_notifications_table.php');

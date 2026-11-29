@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { api } from '../../../lib/api/client'
 import { publicProfileId } from '../../profile/api/publicProfileApi'
-import type { Notification, NotificationPage, UnreadNotifications } from '../types/notification.types'
+import type { Notification, NotificationCategory, NotificationPage, UnreadNotifications } from '../types/notification.types'
 
 const root = '/api/v1/me/notifications'
 export const notificationId = (value: unknown): value is string => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) && (value.length < 19 || value <= '9223372036854775807')
@@ -9,20 +9,27 @@ const boundary = (value: unknown): value is string | null => value === null || n
 const older = (a: string, b: string) => a.length < b.length || a.length === b.length && a < b
 const timestamp = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))
 function unavailable(): never { throw new Error('Notifications are unavailable.') }
-function project(item: Notification): Notification {
-  if (!item || !notificationId(item.id) || item.kind !== 'follow' || !timestamp(item.created_at) || !(item.read_at === null || timestamp(item.read_at))
-    || !item.actor || publicProfileId(String(item.actor.id)) !== item.actor.id || typeof item.actor.username !== 'string' || !item.actor.username
+export const notificationCategory = (value: unknown): value is NotificationCategory => value === 'all' || value === 'social' || value === 'system'
+type WireNotification = { id: unknown; kind: unknown; created_at: unknown; read_at: unknown; actor?: { id: unknown; username: unknown; avatar_url: unknown } }
+function project(item: WireNotification): Notification | null {
+  if (!item || !notificationId(item.id) || typeof item.kind !== 'string' || !item.kind || !timestamp(item.created_at) || !(item.read_at === null || timestamp(item.read_at))) return unavailable()
+  if (item.kind === 'report_reviewed') return { id: item.id, kind: 'report_reviewed', created_at: item.created_at, read_at: item.read_at }
+  // Keep valid rows/pagination, but explicitly warn that an unknown server kind needs a newer client.
+  if (item.kind !== 'follow') return null
+  if (!item.actor || publicProfileId(String(item.actor.id)) !== item.actor.id || typeof item.actor.username !== 'string' || !item.actor.username
     || !(item.actor.avatar_url === null || typeof item.actor.avatar_url === 'string')) return unavailable()
-  return { id: item.id, kind: 'follow', actor: { id: item.actor.id, username: item.actor.username, avatar_url: item.actor.avatar_url }, created_at: item.created_at, read_at: item.read_at }
+  return { id: item.id, kind: 'follow', actor: { id: item.actor.id as number, username: item.actor.username, avatar_url: item.actor.avatar_url }, created_at: item.created_at, read_at: item.read_at }
 }
-export async function readNotifications(perPage: number, before: string | null, signal?: AbortSignal): Promise<NotificationPage> {
-  if (!Number.isInteger(perPage) || perPage < 1 || perPage > 50 || !boundary(before)) throw new Error('Invalid notification link.')
-  const page = (await api.get<NotificationPage>(root, { params: { per_page: perPage, ...(before === null ? {} : { before_id: before }) }, signal })).data
+export async function readNotifications(perPage: number, before: string | null, signal?: AbortSignal, category: NotificationCategory = 'all'): Promise<NotificationPage> {
+  if (!Number.isInteger(perPage) || perPage < 1 || perPage > 50 || !boundary(before) || !notificationCategory(category)) throw new Error('Invalid notification link.')
+  const page = (await api.get<NotificationPage>(root, { params: { per_page: perPage, ...(before === null ? {} : { before_id: before }), ...(category === 'all' ? {} : { category }) }, signal })).data
   if (!page || !Array.isArray(page.data) || page.data.length > perPage || page.meta?.per_page !== perPage || !boundary(page.meta.next_before_id) || !boundary(page.meta.read_through_id)) return unavailable()
-  const entries = page.data.map(project)
-  if (entries.some((entry, index) => before !== null && !older(entry.id, before) || page.meta.read_through_id === null || older(page.meta.read_through_id, entry.id) || index > 0 && !older(entry.id, entries[index - 1].id))
-    || page.meta.next_before_id !== null && (entries.length !== perPage || page.meta.next_before_id !== entries.at(-1)?.id)) return unavailable()
-  return { data: entries, meta: { per_page: perPage, next_before_id: page.meta.next_before_id, read_through_id: page.meta.read_through_id } }
+  const projected = page.data.map(project)
+  if (page.data.some((entry, index) => before !== null && !older(entry.id, before) || page.meta.read_through_id === null || older(page.meta.read_through_id, entry.id) || index > 0 && !older(entry.id, page.data[index - 1].id))
+    || page.meta.next_before_id !== null && (page.data.length !== perPage || page.meta.next_before_id !== page.data.at(-1)?.id)) return unavailable()
+  const entries = projected.filter((item): item is Notification => item !== null)
+  if (entries.some(item => category === 'social' && item.kind !== 'follow' || category === 'system' && item.kind !== 'report_reviewed')) return unavailable()
+  return { data: entries, meta: { per_page: perPage, next_before_id: page.meta.next_before_id, read_through_id: page.meta.read_through_id, ...(projected.includes(null) ? { unsupported_kinds: true } : {}) } }
 }
 export async function readUnreadNotifications(signal?: AbortSignal): Promise<UnreadNotifications> {
   const result = (await api.get<{ data: UnreadNotifications }>(root + '/unread-count', { signal })).data.data

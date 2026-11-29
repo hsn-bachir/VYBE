@@ -20,7 +20,7 @@ import type { Notification, NotificationPage } from '../types/notification.types
 const viewer: User = { id: 5, username: 'viewer', email: 'fixture@example.test', email_verified_at: '2026-01-01', avatar_url: null }
 const access = { role: 'user' as const, account_status: 'active' as const, can_read_notifications: true }
 const entry: Notification = { id: '9007199254740993', kind: 'follow', actor: { id: 7, username: 'film_fan', avatar_url: null }, created_at: '2026-11-28T10:00:00.000000Z', read_at: null }
-const page = (entries = [entry], next: string | null = null, perPage = 20): NotificationPage => ({ data: entries, meta: { per_page: perPage, next_before_id: next, read_through_id: entry.id } })
+const page = (entries: Notification[] = [entry], next: string | null = null, perPage = 20): NotificationPage => ({ data: entries, meta: { per_page: perPage, next_before_id: next, read_through_id: entry.id } })
 const failure = (status: number, headers = {}) => ({ isAxiosError: true, response: { status, headers, data: { message: 'private diagnostic' } } })
 const clients: QueryClient[] = []
 function cache() { const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } }); clients.push(client); client.setQueryData(authKey, viewer); client.setQueryData(accessKey(5), access); return client }
@@ -54,9 +54,9 @@ it('keeps maximum signed BIGINT IDs as strings and accepts empty pages with a no
   expect(notificationId('9223372036854775807')).toBe(true)
 })
 it.each([
-  { ...entry, id: 9007199254740992 }, { ...entry, kind: 'movie_night' }, { ...entry, created_at: 'invalid' },
+  { ...entry, id: 9007199254740992 }, { ...entry, kind: 27 }, { ...entry, created_at: 'invalid' },
   { ...entry, actor: { ...entry.actor, id: '7' } }, { ...entry, read_at: false },
-])('rejects malformed and unsupported rows rather than presenting fake follow events', async item => {
+])('rejects malformed rows rather than presenting fake follow events', async item => {
   vi.spyOn(api, 'get').mockResolvedValue({ data: page([item as Notification]) })
   await expect(readNotifications(20, null)).rejects.toThrow('Notifications are unavailable.')
 })

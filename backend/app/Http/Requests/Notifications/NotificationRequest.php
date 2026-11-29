@@ -37,7 +37,7 @@ class NotificationRequest extends FormRequest
     public function rules(): array
     {
         return match ($this->route()->getActionMethod()) {
-            'index' => ['per_page' => ['sometimes', 'required', 'integer', 'between:1,50'], 'before_id' => ['sometimes', ...$this->identifier()]],
+            'index' => ['category' => ['sometimes', 'required', 'string', 'in:all,social,system'], 'per_page' => ['sometimes', 'required', 'integer', 'between:1,50'], 'before_id' => ['sometimes', ...$this->identifier()]],
             'read' => ['id' => $this->identifier()],
             'readAll' => ['through_id' => $this->identifier()],
             default => [],
@@ -48,7 +48,7 @@ class NotificationRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $action = $this->route()->getActionMethod();
-            foreach (array_diff(array_keys($this->query()), $action === 'index' ? ['per_page', 'before_id'] : []) as $field) {
+            foreach (array_diff(array_keys($this->query()), $action === 'index' ? ['per_page', 'before_id', 'category'] : []) as $field) {
                 $validator->errors()->add($field, 'This query field is not allowed.');
             }
             if ($action === 'readAll') {

@@ -11,6 +11,11 @@ class SocialNotificationResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        if ($this->kind === 'report_reviewed') {
+            return ['id' => (string) $this->id, 'kind' => 'report_reviewed',
+                'created_at' => Carbon::parse($this->created_at)->utc()->toISOString(),
+                'read_at' => $this->read_at === null ? null : Carbon::parse($this->read_at)->utc()->toISOString()];
+        }
         $actor = new User;
         $actor->setRawAttributes(['id' => $this->actor_id, 'username' => $this->username, 'avatar_url' => $this->avatar_url]);
 

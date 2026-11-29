@@ -5,6 +5,7 @@ import { accessKey, useAccess, type Access } from '../../auth/hooks/useAccess'
 import type { User } from '../../auth/types/auth.types'
 import { markNotificationsRead, notificationId, notificationRetryAt, notificationStatus, NotificationRateLimit, readNotifications, readUnreadNotifications } from '../api/notificationsApi'
 import { notificationKeys, refreshNotifications } from './notificationCache'
+import type { NotificationCategory } from '../types/notification.types'
 
 const policy = { staleTime: 0, gcTime: 0, retry: false, retryOnMount: false, networkMode: 'online', refetchOnMount: 'always' } as const
 export const notificationEligible = (user: User | null | undefined, access: Access | undefined) => !!user?.email_verified_at && access?.can_read_notifications === true && ['active', 'restricted'].includes(access.account_status)
@@ -51,8 +52,8 @@ export function unreadOptions(client: QueryClient, viewer: number, polling = fal
     refetchInterval: polling ? query => !notificationEligible(client.getQueryData<User>(authKey), client.getQueryData<Access>(accessKey(viewer))) || client.getQueryData<User>(authKey)?.id !== viewer || [401, 403].includes(notificationStatus(query.state.error) ?? 0) ? false : Math.max(30_000, notificationRetryAt(query.state.error, query.state.errorUpdatedAt) - Date.now()) : false,
   })
 }
-export const notificationListOptions = (client: QueryClient, viewer: number, perPage: number, before: string | null) => queryOptions({ ...policy,
-  queryKey: notificationKeys.list(viewer, perPage, before), queryFn: ({ signal }) => guarded(client, viewer, () => readNotifications(perPage, before, signal)),
+export const notificationListOptions = (client: QueryClient, viewer: number, perPage: number, before: string | null, category: NotificationCategory = 'all') => queryOptions({ ...policy,
+  queryKey: notificationKeys.list(viewer, perPage, before, category), queryFn: ({ signal }) => guarded(client, viewer, () => readNotifications(perPage, before, signal, category)),
   refetchOnWindowFocus: notificationCanRefetch, refetchOnReconnect: notificationCanRefetch,
 })
 export type ReadNotification = { id: string; all: boolean; session: User }

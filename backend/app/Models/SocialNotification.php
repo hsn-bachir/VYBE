@@ -8,5 +8,5 @@ class SocialNotification extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['recipient_id', 'actor_id', 'kind'];
+    protected $fillable = ['recipient_id', 'actor_id', 'kind', 'report_id'];
 }

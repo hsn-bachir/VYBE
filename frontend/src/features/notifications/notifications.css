@@ -1,4 +1,7 @@
 .notification-bell { position: relative; flex: 0 0 auto; }
+.notification-system-icon { display: grid; place-items: center; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--color-primary); background: var(--color-surface); }
+.notification-system-icon svg { width: 1.5rem; height: 1.5rem; }
+.notification-pagination [aria-current=page] { border-color: var(--color-primary); color: var(--color-primary); }
 .notification-trigger { position: relative; width: 44px; height: 44px; padding: .65rem; display: grid; place-items: center; }
 .notification-trigger svg { width: 22px; height: 22px; }
 .notification-badge { position: absolute; top: 0; right: -.1rem; min-width: 1.2rem; padding: .1rem .25rem; border-radius: 999px; background: var(--color-primary); color: var(--color-foreground); font-size: .65rem; line-height: 1rem; font-weight: 700; text-align: center; }
