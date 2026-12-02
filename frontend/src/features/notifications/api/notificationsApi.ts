@@ -2,6 +2,7 @@ import axios from 'axios'
 import { api } from '../../../lib/api/client'
 import { publicProfileId } from '../../profile/api/publicProfileApi'
 import type { Notification, NotificationCategory, NotificationPage, UnreadNotifications } from '../types/notification.types'
+import { isMovieNightNotificationKind, type NotificationMovieNight } from '../types/notification.types'
 
 const root = '/api/v1/me/notifications'
 export const notificationId = (value: unknown): value is string => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) && (value.length < 19 || value <= '9223372036854775807')
@@ -10,10 +11,20 @@ const older = (a: string, b: string) => a.length < b.length || a.length === b.le
 const timestamp = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))
 function unavailable(): never { throw new Error('Notifications are unavailable.') }
 export const notificationCategory = (value: unknown): value is NotificationCategory => value === 'all' || value === 'social' || value === 'system'
-type WireNotification = { id: unknown; kind: unknown; created_at: unknown; read_at: unknown; actor?: { id: unknown; username: unknown; avatar_url: unknown } }
+type WireNotification = { id: unknown; kind: unknown; created_at: unknown; read_at: unknown; actor?: { id: unknown; username: unknown; avatar_url: unknown }; movie_night?: unknown }
+function projectMovieNight(value: unknown): NotificationMovieNight {
+  if (!value || typeof value !== 'object') return unavailable()
+  const night = value as Record<string, unknown>
+  if (typeof night.id !== 'number' || !Number.isSafeInteger(night.id) || night.id < 1
+    || typeof night.title !== 'string' || !night.title.trim() || Array.from(night.title).length > 150
+    || !timestamp(night.starts_at) || typeof night.timezone !== 'string' || !night.timezone.trim() || night.timezone.length > 64
+    || (night.status !== 'scheduled' && night.status !== 'finalized' && night.status !== 'cancelled') || typeof night.can_view_details !== 'boolean') return unavailable()
+  return { id: night.id, title: night.title, starts_at: night.starts_at, timezone: night.timezone, status: night.status, can_view_details: night.can_view_details }
+}
 function project(item: WireNotification): Notification | null {
   if (!item || !notificationId(item.id) || typeof item.kind !== 'string' || !item.kind || !timestamp(item.created_at) || !(item.read_at === null || timestamp(item.read_at))) return unavailable()
   if (item.kind === 'report_reviewed') return { id: item.id, kind: 'report_reviewed', created_at: item.created_at, read_at: item.read_at }
+  if (isMovieNightNotificationKind(item.kind)) return { id: item.id, kind: item.kind, created_at: item.created_at, read_at: item.read_at, movie_night: projectMovieNight(item.movie_night) }
   // Keep valid rows/pagination, but explicitly warn that an unknown server kind needs a newer client.
   if (item.kind !== 'follow') return null
   if (!item.actor || publicProfileId(String(item.actor.id)) !== item.actor.id || typeof item.actor.username !== 'string' || !item.actor.username
@@ -28,7 +39,7 @@ export async function readNotifications(perPage: number, before: string | null, 
   if (page.data.some((entry, index) => before !== null && !older(entry.id, before) || page.meta.read_through_id === null || older(page.meta.read_through_id, entry.id) || index > 0 && !older(entry.id, page.data[index - 1].id))
     || page.meta.next_before_id !== null && (page.data.length !== perPage || page.meta.next_before_id !== page.data.at(-1)?.id)) return unavailable()
   const entries = projected.filter((item): item is Notification => item !== null)
-  if (entries.some(item => category === 'social' && item.kind !== 'follow' || category === 'system' && item.kind !== 'report_reviewed')) return unavailable()
+  if (entries.some(item => category === 'social' && item.kind !== 'follow' || category === 'system' && item.kind === 'follow')) return unavailable()
   return { data: entries, meta: { per_page: perPage, next_before_id: page.meta.next_before_id, read_through_id: page.meta.read_through_id, ...(projected.includes(null) ? { unsupported_kinds: true } : {}) } }
 }
 export async function readUnreadNotifications(signal?: AbortSignal): Promise<UnreadNotifications> {
