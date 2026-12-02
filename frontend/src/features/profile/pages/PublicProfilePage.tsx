@@ -7,10 +7,13 @@ import { publicProfileOptions } from '../hooks/usePublicProfile'
 import '../profile.css'
 import '../public-profile.css'
 import { PublicProfileCollections } from '../../collections/components/PublicProfileCollections'
+import { PublicProfileSocial } from '../../follows/components/PublicProfileSocial'
+import { ActivitySection } from '../../activity/components/ActivitySection'
+import { PublicProfileReviews } from '../../reviews/components/PublicProfileReviews'
 
 function publicProfileReturnPath(state: unknown): string {
   const from = state && typeof state === 'object' && 'publicProfileFrom' in state ? state.publicProfileFrom : null
-  return typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/movies\/[1-9][0-9]*(?:[?#].*)?$/.test(from) ? from : '/discover'
+  return typeof from === 'string' && !/[\r\n\\]/.test(from) && /^(?:\/movies\/[1-9][0-9]*|\/activity)(?:[?#].*)?$/.test(from) ? from : '/discover'
 }
 
 function PublicIdentity({ id }: { id: number }) {
@@ -30,8 +33,8 @@ function PublicIdentity({ id }: { id: number }) {
   const profile = result.data
   return <><section className="profile-identity public-profile-identity" aria-labelledby="public-profile-name" aria-busy={result.isFetching}>
     <Avatar username={profile.username} url={profile.avatar_url} className="profile-hero-avatar" />
-    <div className="profile-identity-copy"><p className="eyebrow">VYBE member</p><h1 id="public-profile-name">@{profile.username}</h1><p className="public-profile-caption">For the love of cinema.</p></div>
-  </section><PublicProfileCollections id={id} /></>
+    <div className="profile-identity-copy"><p className="eyebrow">VYBE member</p><h1 id="public-profile-name">@{profile.username}</h1><p className="public-profile-caption">For the love of cinema.</p><PublicProfileSocial id={id} /></div>
+  </section><ActivitySection key={id} subject={id} /><PublicProfileReviews key={`reviews-${id}`} id={id} /><PublicProfileCollections id={id} /></>
 }
 
 export default function PublicProfilePage() {
@@ -40,7 +43,7 @@ export default function PublicProfilePage() {
   const location = useLocation()
   const back = publicProfileReturnPath(location.state)
   return <div className="public-profile-page">
-    <Link className="public-profile-back text-link" to={back}>← {back === '/discover' ? 'Back to Discover' : 'Back to movie'}</Link>
+    <Link className="public-profile-back text-link" to={back}>← {back === '/discover' ? 'Back to Discover' : back.startsWith('/activity') ? 'Back to activity' : 'Back to movie'}</Link>
     {id === null ? <section className="public-profile-state" role="alert"><p className="eyebrow">Public profile</p><h1>Invalid profile link</h1><p>Check the profile link and try another page.</p></section>
       : <PublicIdentity key={id} id={id} />}
   </div>

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActivityController;
+use App\Http\Controllers\Api\V1\ActivityPrivacyController;
 use App\Http\Controllers\Api\V1\AdminAnalyticsController;
 use App\Http\Controllers\Api\V1\AdminMovieInsightsController;
 use App\Http\Controllers\Api\V1\AdminMoviesController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\Api\V1\FirebasePasswordController;
 use App\Http\Controllers\Api\V1\FirebaseRegistrationController;
 use App\Http\Controllers\Api\V1\FirebaseSessionController;
 use App\Http\Controllers\Api\V1\FirebaseSocialController;
+use App\Http\Controllers\Api\V1\FollowController;
 use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
@@ -20,10 +23,13 @@ use App\Http\Controllers\Api\V1\MovieNightController;
 use App\Http\Controllers\Api\V1\MovieNightInvitationController;
 use App\Http\Controllers\Api\V1\MovieNightShortlistController;
 use App\Http\Controllers\Api\V1\MovieNightVotingController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PeopleDiscoveryController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PublicCollectionController;
 use App\Http\Controllers\Api\V1\PublicProfileController;
+use App\Http\Controllers\Api\V1\PublicProfileReviewController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
@@ -34,6 +40,7 @@ use App\Http\Middleware\EnsureLegacyAuthentication;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureVerifiedAccount;
 use App\Http\Middleware\PreventAuthCaching;
+use App\Services\SocialNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -42,10 +49,23 @@ Route::get('v1/users/{id}', PublicProfileController::class)
     ->middleware([PreventAuthCaching::class, 'throttle:community-read'])
     ->name('public-profile.show');
 
+Route::get('v1/users/{id}/activity', [ActivityController::class, 'profile'])
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('activity.profile');
+
+Route::get('v1/users/{id}/reviews', PublicProfileReviewController::class)
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-profile-reviews.index');
+
 Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-collections.')->group(function (): void {
+    Route::get('v1/collections', [PublicCollectionController::class, 'discover'])->name('discover');
     Route::get('v1/users/{id}/collections', [PublicCollectionController::class, 'index'])->name('index');
     Route::get('v1/collections/{id}', [PublicCollectionController::class, 'show'])->name('show');
     Route::get('v1/collections/{id}/movies', [PublicCollectionController::class, 'movies'])->name('movies');
+});
+
+Route::prefix('v1/users/{id}')->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('follows.')->group(function (): void {
+    Route::get('follow-counts', [FollowController::class, 'counts'])->name('counts');
+    Route::get('followers', [FollowController::class, 'index'])->name('followers');
+    Route::get('following', [FollowController::class, 'index'])->name('following');
 });
 
 Route::prefix('v1/movies')->group(function (): void {
@@ -113,7 +133,21 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         });
         Route::get('access', fn (Request $request) => response()->json(['data' => [
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
+            'can_read_notifications' => SocialNotificationService::canRead($request->user()),
         ]]))->middleware('throttle:library-read');
+        Route::prefix('notifications')->name('notifications.')->group(function (): void {
+            Route::get('/', [NotificationController::class, 'index'])->middleware('throttle:library-read')->name('index');
+            Route::get('unread-count', [NotificationController::class, 'unread'])->middleware('throttle:library-read')->name('unread');
+            Route::patch('read-all', [NotificationController::class, 'readAll'])->middleware('throttle:library-write')->name('read-all');
+            Route::patch('{id}/read', [NotificationController::class, 'read'])->middleware('throttle:library-write')->name('read');
+        });
+        Route::get('people', PeopleDiscoveryController::class)->middleware('throttle:library-read')->name('people.index');
+        Route::get('following/{id}', [FollowController::class, 'show'])->middleware('throttle:library-read')->name('follows.relationship');
+        Route::get('activity', [ActivityController::class, 'following'])->middleware('throttle:library-read')->name('activity.following');
+        Route::get('activity-privacy', [ActivityPrivacyController::class, 'show'])->middleware('throttle:library-read')->name('activity-privacy.show');
+        Route::patch('activity-privacy', [ActivityPrivacyController::class, 'update'])->middleware('throttle:library-write')->name('activity-privacy.update');
+        Route::put('following/{id}', [FollowController::class, 'put'])->middleware(['throttle:library-write', EnsureActiveAccount::class])->name('follows.put');
+        Route::delete('following/{id}', [FollowController::class, 'destroy'])->middleware('throttle:library-write')->name('follows.destroy');
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
         foreach (['watchlist', 'watched'] as $library) {
             Route::get($library, [LibraryController::class, 'index'])->defaults('library', $library)->middleware('throttle:library-read');

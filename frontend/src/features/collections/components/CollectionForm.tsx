@@ -43,8 +43,8 @@ export function CollectionForm({ owner, collection, onSaved, onCancel, createAnd
     </div>
     <div className="field"><label htmlFor={`${id}-visibility`}>Visibility</label>
       <select id={`${id}-visibility`} value={visibility} disabled={mutation.isPending} onChange={event => setVisibility(event.target.value as 'private' | 'public')} aria-describedby={`${id}-visibility-help`} aria-invalid={Boolean(fields.visibility)}>
-        <option value="private">Private — only you</option><option value="public" disabled={!canPublish}>Public — anyone with the link</option>
-      </select><p id={`${id}-visibility-help`} className={fields.visibility ? 'field-error' : 'hint'}>{fields.visibility?.[0] ?? (visibility === 'public' ? 'Anyone can see this collection and its movies, including visitors who are signed out. It appears on your public profile.' : 'Only you can view this collection. Publishing requires an active account.')}</p>
+        <option value="private">Private — only you</option><option value="public" disabled={!canPublish}>Public — anyone can discover it</option>
+      </select><p id={`${id}-visibility-help`} className={fields.visibility ? 'field-error' : 'hint'}>{fields.visibility?.[0] ?? (visibility === 'public' ? "Anyone can discover and view this collection through VYBE's public Collections page and your public profile, including visitors who are signed out." : 'Only you can view this collection. Publishing requires an active account.')}</p>
     </div>
     {mutation.isError && <p className="form-error" role="alert">{collectionError(mutation.error)}</p>}
     <div className="collection-dialog-actions"><Button type="button" onClick={onCancel} disabled={mutation.isPending}>Cancel</Button><Button className="primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : collection ? 'Save changes' : createAndSave ? 'Create & save movie' : 'Create collection'}</Button></div>

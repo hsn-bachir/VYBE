@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authKey } from '../../auth/hooks/useAuth'
 import type { User } from '../../auth/types/auth.types'
+import { refreshActivity } from '../../activity/hooks/activityCache'
+import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCache'
 import { reviewKeys } from '../../reviews/hooks/useReviews'
 import { adminKeys, useAdminAccessError } from '../../admin/hooks/useAdminUsers'
 import { actions, changeModeration, moderationReview, movieSummaries, overview, report, reports, reviews, type ModerationChange, type ReportFilters, type ReviewFilters } from '../api/moderationApi'
@@ -53,8 +55,10 @@ export function useModerationChange(owner: number) {
   const client = useQueryClient()
   const current = () => client.getQueryData<User | null>(authKey)?.id === owner
   const result = useMutation({ retry: false, mutationFn: (change: ModerationChange) => changeModeration(change, current),
-    onSuccess: (_, change) => {
+    onSuccess: async (_, change) => {
       if (!current()) return
+      if (!await refreshActivity(client, current)) return
+      if (change.kind !== 'dismiss' && !await refreshPublicReviews(client, current)) return
       void client.invalidateQueries({ queryKey: adminKeys.root(owner) })
       if (current() && 'movie' in change && change.movie) {
         void client.invalidateQueries({ queryKey: reviewKeys.lists(change.movie) })

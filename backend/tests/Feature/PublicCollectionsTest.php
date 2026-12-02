@@ -117,7 +117,7 @@ class PublicCollectionsTest extends TestCase
             ->assertJsonPath('data.0.movie_count', 4)->assertJsonCount(3, 'data.0.preview_movies');
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
-        $this->assertLessThanOrEqual(6, count($queries));
+        $this->assertCount(10, $queries); // Includes fresh subject, rows/creator/previews/count after Catalog.
         $this->assertSame(184, $response->json('data.0.preview_movies.0.tmdb_id'));
         $this->assertEqualsCanonicalizing(['id', 'name', 'description', 'movie_count', 'creator', 'preview_movies'], array_keys($response->json('data.0')));
         Http::assertSentCount(2); // 54 preview IDs, bounded batches of 50.

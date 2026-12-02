@@ -4,7 +4,7 @@ import axios from 'axios'
 import { api } from '../../../lib/api/client'
 import { authKey, isPrivateSessionQuery } from './useAuth'
 
-export type Access = { role: 'user' | 'moderator' | 'admin'; account_status: 'active' | 'restricted' | 'banned' | 'deactivated' }
+export type Access = { role: 'user' | 'moderator' | 'admin'; account_status: 'active' | 'restricted' | 'banned' | 'deactivated'; can_read_notifications?: boolean }
 export const accessKey = (userId: number) => ['me', userId, 'access'] as const
 export async function currentAccess(signal?: AbortSignal): Promise<Access> {
   return (await api.get<{ data: Access }>('/api/v1/me/access', { signal })).data.data

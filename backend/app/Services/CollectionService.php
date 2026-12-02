@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class CollectionService
 {
-    public function __construct(private LibraryMetadata $metadata, private MovieCatalogClient $catalog) {}
+    public function __construct(private LibraryMetadata $metadata, private MovieCatalogClient $catalog, private ActivityService $activities) {}
 
     public function owned(User $user, int $id): Collection
     {
@@ -36,6 +36,15 @@ class CollectionService
         return $this->collectionPage($rows, $includePreviews);
     }
 
+    public function discoverPublic(int $page, int $perPage): array
+    {
+        $rows = $this->publicQuery()
+            ->with(['movies' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id')->limit(3)])
+            ->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage, ['*'], 'page', $page);
+
+        return $this->publicPage($rows);
+    }
+
     public function publicListing(int $userId, int $page, int $perPage): array
     {
         // Reuse M4.1 eligibility and its indistinguishable unavailable response.
@@ -44,7 +53,7 @@ class CollectionService
             ->with(['movies' => fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id')->limit(3)])
             ->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage, ['*'], 'page', $page);
 
-        return $this->collectionPage($rows, true);
+        return $this->publicPage($rows, $userId);
     }
 
     public function publicCollection(int $id): Collection
@@ -57,7 +66,24 @@ class CollectionService
         $rows = $this->publicCollection($id)->movies()->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        return $this->metadata->enrich($rows);
+        $enriched = $this->metadata->enrich($rows);
+        // No transaction/snapshot crosses Catalog I/O. Reauthorize the collection and
+        // retain only original membership IDs still belonging to that public source.
+        $collection = $this->publicCollection($id);
+        $candidates = $rows->getCollection()->keyBy('id');
+        $current = $candidates->isEmpty() ? collect() : $collection->movies()->whereIn('id', $candidates->keys())
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
+        foreach ($current as $entry) {
+            $candidate = $candidates->get($entry->id);
+            $sameMovie = $candidate->tmdb_id === $entry->tmdb_id;
+            $entry->setAttribute('movie', $sameMovie ? $candidate->getAttribute('movie') : null);
+            $entry->setAttribute('metadata_status', $sameMovie ? $candidate->getAttribute('metadata_status') : 'missing');
+        }
+        $total = (int) $collection->movies_count;
+
+        return ['entries' => $current, 'meta' => array_replace($enriched['meta'], [
+            'total_results' => $total, 'total_pages' => (int) ceil($total / $perPage),
+        ])];
     }
 
     private function publicQuery(): Builder
@@ -66,6 +92,33 @@ class CollectionService
             ->whereHas('user', fn ($query) => $query->whereIn('account_status', [User::STATUS_ACTIVE, User::STATUS_RESTRICTED])
                 ->whereNotNull('email_verified_at')->where('invitation_pending', false))
             ->with('user:id,username,avatar_url')->withCount('movies');
+    }
+
+    private function publicPage(LengthAwarePaginator $rows, ?int $subject = null): array
+    {
+        $ids = $rows->getCollection()->pluck('id')->all();
+        $enriched = $this->collectionPage($rows, true);
+        $metadata = $rows->getCollection()->flatMap(fn (Collection $collection) => $collection->preview_movies)
+            ->keyBy('tmdb_id');
+        if ($subject !== null) {
+            app(ProfileService::class)->publicProfile($subject);
+        }
+        $query = $this->publicQuery()->when($subject !== null, fn (Builder $q) => $q->where('user_id', $subject));
+        $current = $ids === [] ? collect() : (clone $query)->whereIn('id', $ids)
+            ->with(['movies' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id')->limit(3)])
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
+        foreach ($current as $collection) {
+            $collection->setAttribute('preview_movies', $collection->movies->map(fn ($entry) => [
+                'tmdb_id' => $entry->tmdb_id, 'title' => $metadata->get($entry->tmdb_id)['title'] ?? null,
+                'poster_path' => $metadata->get($entry->tmdb_id)['poster_path'] ?? null,
+            ])->all());
+            $collection->unsetRelation('movies');
+        }
+        $total = $query->count();
+
+        return ['entries' => $current, 'meta' => array_replace($enriched['meta'], [
+            'total_results' => $total, 'total_pages' => (int) ceil($total / $rows->perPage()),
+        ])];
     }
 
     private function collectionPage(LengthAwarePaginator $rows, bool $includePreviews): array
@@ -109,7 +162,12 @@ class CollectionService
                 $this->guardPublicContribution($current);
             }
 
-            return $user->collections()->create($values)->loadCount('movies');
+            $collection = $user->collections()->create($values);
+            if ($collection->visibility === Collection::PUBLIC) {
+                $this->activities->record($current, $collection);
+            }
+
+            return $collection->loadCount('movies');
         }, 3);
     }
 
@@ -125,18 +183,27 @@ class CollectionService
                 || ($collection->visibility === Collection::PUBLIC && array_intersect_key($values, array_flip(['name', 'description'])) !== [])) {
                 $this->guardPublicContribution($current);
             }
+            $previousVisibility = $collection->visibility;
             $collection->update($values);
+            if ($previousVisibility !== $collection->visibility) {
+                if ($collection->visibility === Collection::PUBLIC) {
+                    $this->activities->record($current, $collection);
+                } else {
+                    $this->activities->remove($current, $collection);
+                }
+            }
 
             return $collection->loadCount('movies');
-        });
+        }, 3);
     }
 
     public function delete(User $user, int $id): void
     {
         DB::transaction(function () use ($user, $id): void {
-            AccountAccess::lock($user);
+            $current = AccountAccess::lock($user);
             $collection = $user->collections()->whereKey($id)->lockForUpdate()->first() ?? abort(404, 'Not found.');
             abort_if($collection->system_key !== null, 403, 'Built-in collections cannot be deleted.');
+            $this->activities->remove($current, $collection);
             $collection->delete();
         }, 3);
     }

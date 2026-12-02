@@ -121,7 +121,7 @@
   .app-header { min-height: var(--header-height); padding-top: .9rem; gap: .5rem 1rem; }
   .app-header .vybe-logo-full { height: 34px; }
   .header-search { display: none; }
-  .discovery-nav { align-self: auto; min-height: 46px; }
+  .discovery-nav { align-self: auto; min-height: 46px; gap: .4rem; justify-content: space-between; }
   .discovery-nav a { padding-bottom: .8rem; }
   .nav-indicator { bottom: 0; }
   .account-nav { font-size: .72rem; }
