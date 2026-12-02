@@ -11,6 +11,9 @@ import { DiscoverPage } from './features/movies/pages/DiscoverPage'
 import { MovieState } from './features/movies/components/MovieState'
 import { VybeLoader } from './components/branding/VybeLoader'
 import { MovieDetailsSkeleton } from './features/movies/components/MovieDetailsSkeleton'
+const MovieNightsPage = lazy(() => import('./features/movie-nights/pages/MovieNightsPage'))
+const CreateMovieNightPage = lazy(() => import('./features/movie-nights/pages/CreateMovieNightPage'))
+const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/MovieNightDetailPage'))
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
 const NearbyCinemasPage = lazy(() => import('./features/places/NearbyCinemasPage'))
@@ -23,8 +26,12 @@ const ProviderConnectionsPage = lazy(() => import('./features/auth/pages/Provide
 const InvitationAcceptancePage = lazy(() => import('./features/auth/pages/InvitationAcceptancePage').then(module => ({ default: module.InvitationAcceptancePage })))
 const PasswordResetPage = lazy(() => import('./features/auth/pages/PasswordResetPage').then(module => ({ default: module.PasswordResetPage })))
 const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'))
+const PublicProfilePage = lazy(() => import('./features/profile/pages/PublicProfilePage'))
+const PublicCollectionPage = lazy(() => import('./features/collections/pages/PublicCollectionPage'))
 const AdminPage = lazy(() => import('./features/admin/pages/AdminPage'))
 const AdminMovieInsightsPage = lazy(() => import('./features/admin/pages/AdminMovieInsightsPage'))
+const AdminMoviesPage = lazy(() => import('./features/admin/pages/AdminMoviesPage'))
+const AdminMovieDetailsPage = lazy(() => import('./features/admin/pages/AdminMovieDetailsPage'))
 const AdminActivityAnalyticsPage = lazy(() => import('./features/admin/pages/AdminActivityAnalyticsPage'))
 const AdminUsersPage = lazy(() => import('./features/admin/pages/AdminUsersPage'))
 const AdminUserDetailsPage = lazy(() => import('./features/admin/pages/AdminUserDetailsPage'))
@@ -42,9 +49,14 @@ export default function App() {
     <Route element={<PublicOrVerified />}><Route element={<AppLayout />}>
       <Route index element={<PopularMoviesPage />} />
       <Route path="/discover" element={<DiscoverPage />} />
+      <Route path="/users/:id" element={<Suspense fallback={<VybeLoader label="Opening public profile…" />}><PublicProfilePage /></Suspense>} />
+      <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>
         <Route path="/movies/:tmdbId/discussion" element={<Suspense fallback={<VybeLoader label="Opening the discussion…" />}><DiscussionRoomPage /></Suspense>} />
+        <Route path="/movie-nights" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense>} />
+        <Route path="/movie-nights/new" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><CreateMovieNightPage /></Suspense>} />
+        <Route path="/movie-nights/:nightId" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightDetailPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
         <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
         <Route element={<RequireAdmin />}>
@@ -54,6 +66,8 @@ export default function App() {
           <Route path="/admin/reviews" element={<Suspense fallback={<VybeLoader label="Opening reviews…" />}><ModerationReviewsPage /></Suspense>} />
           <Route path="/admin/actions" element={<Suspense fallback={<VybeLoader label="Opening history…" />}><ModerationActionsPage /></Suspense>} />
           <Route element={<RequireAdministrator />}>
+            <Route path="/admin/movies" element={<Suspense fallback={<VybeLoader label="Opening movies…" />}><AdminMoviesPage /></Suspense>} />
+            <Route path="/admin/movies/:tmdbId" element={<Suspense fallback={<VybeLoader label="Opening metadata…" />}><AdminMovieDetailsPage /></Suspense>} />
             <Route path="/admin/movie-insights" element={<Suspense fallback={<VybeLoader label="Opening movie insights…" />}><AdminMovieInsightsPage /></Suspense>} />
             <Route path="/admin/activity-analytics" element={<Suspense fallback={<VybeLoader label="Opening activity analytics…" />}><AdminActivityAnalyticsPage /></Suspense>} />
             <Route path="/admin/users" element={<Suspense fallback={<VybeLoader label="Opening users…" />}><AdminUsersPage /></Suspense>} />

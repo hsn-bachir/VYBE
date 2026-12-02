@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AdminAnalyticsController;
 use App\Http\Controllers\Api\V1\AdminMovieInsightsController;
+use App\Http\Controllers\Api\V1\AdminMoviesController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CollectionController;
@@ -17,10 +18,16 @@ use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
 use App\Http\Controllers\Api\V1\MovieController;
+use App\Http\Controllers\Api\V1\MovieNightController;
+use App\Http\Controllers\Api\V1\MovieNightInvitationController;
+use App\Http\Controllers\Api\V1\MovieNightShortlistController;
+use App\Http\Controllers\Api\V1\MovieNightVotingController;
 use App\Http\Controllers\Api\V1\MovieReleaseCalendarController;
 use App\Http\Controllers\Api\V1\NearbyCinemaController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\PublicCollectionController;
+use App\Http\Controllers\Api\V1\PublicProfileController;
 use App\Http\Controllers\Api\V1\RatingController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
@@ -36,6 +43,16 @@ use App\Http\Middleware\PreventAuthCaching;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+
+Route::get('v1/users/{id}', PublicProfileController::class)
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])
+    ->name('public-profile.show');
+
+Route::middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-collections.')->group(function (): void {
+    Route::get('v1/users/{id}/collections', [PublicCollectionController::class, 'index'])->name('index');
+    Route::get('v1/collections/{id}', [PublicCollectionController::class, 'show'])->name('show');
+    Route::get('v1/collections/{id}/movies', [PublicCollectionController::class, 'movies'])->name('movies');
+});
 
 Route::prefix('v1/movies')->group(function (): void {
     Route::get('{tmdb_id}/ratings', [RatingController::class, 'statistics'])->middleware('throttle:community-read');
@@ -74,6 +91,9 @@ Route::prefix('v1/admin')->withoutMiddleware(EnsureFrontendRequestsAreStateful::
     ->middleware(['web', PreventAuthCaching::class, 'auth:sanctum', EnsureAccountAccess::class,
         EnsureVerifiedAccount::class, EnsureRole::class.':moderator'])->group(function (): void {
             Route::get('overview', [ModerationController::class, 'overview'])->middleware('throttle:admin-read');
+            Route::get('movies', [AdminMoviesController::class, 'index'])->middleware([EnsureRole::class.':admin', 'throttle:admin-read']);
+            Route::get('movies/{tmdb_id}', [AdminMoviesController::class, 'show'])->middleware([EnsureRole::class.':admin', 'throttle:admin-read']);
+            Route::post('movies/{tmdb_id}/refresh', [AdminMoviesController::class, 'refresh'])->middleware([EnsureRole::class.':admin', EnsureActiveAccount::class, 'throttle:admin-write']);
             Route::get('movie-insights', AdminMovieInsightsController::class)->middleware([EnsureRole::class.':admin', 'throttle:admin-read']);
             Route::get('genre-insights', [AdminAnalyticsController::class, 'genres'])->middleware([EnsureRole::class.':admin', 'throttle:admin-read']);
             Route::get('activity-analytics', [AdminAnalyticsController::class, 'activity'])->middleware([EnsureRole::class.':admin', 'throttle:admin-read']);
@@ -94,6 +114,26 @@ Route::prefix('v1/admin')->withoutMiddleware(EnsureFrontendRequestsAreStateful::
 
 Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
     ->middleware(['web', PreventAuthCaching::class, 'auth:sanctum', EnsureAccountAccess::class, EnsureVerifiedAccount::class])->group(function (): void {
+        Route::prefix('movie-nights')->group(function (): void {
+            Route::get('', [MovieNightController::class, 'index'])->middleware('throttle:library-read');
+            Route::get('invitations', [MovieNightInvitationController::class, 'received'])->middleware('throttle:library-read');
+            Route::get('{night}/eligible-users', [MovieNightInvitationController::class, 'eligible'])->middleware('throttle:library-read');
+            Route::get('{night}/invitations', [MovieNightInvitationController::class, 'index'])->middleware('throttle:library-read');
+            Route::get('{night}/votes', [MovieNightVotingController::class, 'index'])->middleware('throttle:library-read');
+            Route::get('{night}/movies', [MovieNightShortlistController::class, 'index'])->middleware('throttle:library-read');
+            Route::get('{night}', [MovieNightController::class, 'show'])->middleware('throttle:library-read');
+            Route::middleware([EnsureActiveAccount::class, 'throttle:library-write'])->group(function (): void {
+                Route::post('', [MovieNightController::class, 'store']);
+                Route::patch('{night}', [MovieNightController::class, 'update']);
+                Route::post('{night}/movies', [MovieNightShortlistController::class, 'store']);
+                Route::delete('{night}/movies/{movie}', [MovieNightShortlistController::class, 'destroy']);
+                Route::put('{night}/vote', [MovieNightVotingController::class, 'store']);
+                Route::put('{night}/rsvp', [MovieNightInvitationController::class, 'respond']);
+                Route::post('{night}/invitations', [MovieNightInvitationController::class, 'store']);
+                Route::post('{night}/finalize', [MovieNightController::class, 'finalize']);
+                Route::post('{night}/cancel', [MovieNightController::class, 'cancel']);
+            });
+        });
         Route::get('access', fn (Request $request) => response()->json(['data' => [
             'role' => $request->user()->role, 'account_status' => $request->user()->account_status,
         ]]))->middleware('throttle:library-read');

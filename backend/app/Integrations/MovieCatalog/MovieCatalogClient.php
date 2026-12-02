@@ -243,6 +243,50 @@ class MovieCatalogClient
         return array_values(array_unique($tmdbIds));
     }
 
+    public function managedMovies(array $params, ?int $id = null, bool $refresh = false): array
+    {
+        $body = $this->request('manage'.($id === null ? '' : '/'.$id).($refresh ? '/refresh' : ''), $params, method: $refresh ? 'POST' : 'GET');
+        $rows = $id === null ? ($body['data'] ?? null) : [$body['data'] ?? null];
+        if (! is_array($rows) || ! array_is_list($rows) || count($rows) > 20) {
+            throw new CatalogFailure;
+        }
+        $result = [];
+        foreach ($rows as $row) {
+            if (! is_array($row) || Validator::make($row, [
+                'metadata_status' => ['required', 'in:fresh,stale,not_hydrated'],
+                'metadata_fetched_at' => ['present', 'nullable', 'date'],
+            ])->fails()) {
+                throw new CatalogFailure;
+            }
+            $genres = $row['genres'] ?? null;
+            $row['genres'] = $genres ?? [];
+            $movie = $this->movie($row, true);
+            if ($id !== null && $movie['tmdb_id'] !== $id) {
+                throw new CatalogFailure;
+            }
+            $movie['genres'] = $genres === null ? null : $movie['genres'];
+            $movie['metadata_status'] = $row['metadata_status'];
+            $movie['metadata_fetched_at'] = $row['metadata_fetched_at'];
+            $result[] = $movie;
+        }
+        if ($id !== null) {
+            if ($refresh && (($body['meta']['outcome'] ?? null) !== 'refreshed'
+                || $result[0]['metadata_status'] !== 'fresh' || $result[0]['metadata_fetched_at'] === null)) {
+                throw new CatalogFailure;
+            }
+
+            return ['data' => $result[0]];
+        }
+        $meta = $body['meta'] ?? [];
+        foreach (['page', 'total_pages', 'total_results'] as $field) {
+            if (! is_int($meta[$field] ?? null) || $meta[$field] < 0) {
+                throw new CatalogFailure;
+            }
+        }
+
+        return ['data' => $result, 'meta' => array_intersect_key($meta, array_flip(['page', 'total_pages', 'total_results']))];
+    }
+
     private function listing(string $operation, array $params): array
     {
         $body = $this->request($operation, $params);
@@ -266,12 +310,13 @@ class MovieCatalogClient
 
     private function request(string $path, array $params, bool $detail = false, string $method = 'GET'): array
     {
+        $refresh = $method === 'POST' && str_starts_with($path, 'manage/') && str_ends_with($path, '/refresh');
         $url = config('movie_catalog.url');
         $token = config('movie_catalog.token');
         if (! is_string($url) || ! filter_var($url, FILTER_VALIDATE_URL)
             || ! in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)
             || ! is_string($token) || trim($token) === '') {
-            throw new CatalogFailure;
+            throw new CatalogFailure(refreshFailed: $refresh); // No request was dispatched.
         }
         try {
             $response = Http::acceptJson()->withHeaders(['X-VYBE-Service-Token' => $token])
@@ -288,6 +333,17 @@ class MovieCatalogClient
             throw new CatalogFailure;
         }
         $body = $response->json();
+        // These existing Catalog responses occur before the base metadata upsert:
+        // lock/cooldown rejection, provider not-found, or provider/normalization
+        // failure. Generic 5xx, lost replies and invalid success DTOs prove nothing.
+        if ($refresh && ($response->status() === 409
+            || ($response->status() === 404 && ($body['code'] ?? null) === 'MOVIE_NOT_FOUND')
+            || ($response->status() === 503 && ($body['code'] ?? null) === 'UPSTREAM_UNAVAILABLE'))) {
+            throw new CatalogFailure($response->status(), refreshFailed: true);
+        }
+        if (str_starts_with($path, 'manage/') && in_array($response->status(), [404, 409], true)) {
+            throw new CatalogFailure($response->status());
+        }
         if ($detail && $response->status() === 404 && ($body['code'] ?? null) === 'MOVIE_NOT_FOUND') {
             throw new CatalogFailure(404);
         }
