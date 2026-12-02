@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\DiscussionRoomMember;
 use App\Models\Review;
 use App\Models\User;
+use App\Observers\DiscussionRoomMemberObserver;
+use App\Observers\DiscussionUserAccessObserver;
 use App\Observers\ReviewSentimentObserver;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Review::observe(ReviewSentimentObserver::class);
+        DiscussionRoomMember::observe(DiscussionRoomMemberObserver::class);
+        User::observe(DiscussionUserAccessObserver::class);
         ResetPassword::createUrlUsing(fn (User $user, string $token) => rtrim(config('app.frontend_url'), '/')
             .'/password/reset#email='.rawurlencode($user->email).'&token='.rawurlencode($token));
         Gate::define('admin.read', fn (User $user) => $user->canAccessAccount() && $user->canAdminister());
@@ -76,6 +81,20 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(20)->by('sentiment-consent:ip:'.$request->ip()),
         ]);
         RateLimiter::for('community-read', fn (Request $request) => Limit::perMinute(120)->by('community-read:'.$request->ip()));
+        RateLimiter::for('discussion-read', fn (Request $request) => Limit::perMinute(120)
+            ->by('discussion-read:user:'.$request->user()->getKey()));
+        RateLimiter::for('discussion-join', fn (Request $request) => [
+            Limit::perHour(20)->by('discussion-join:user:'.$request->user()->getKey()),
+            Limit::perHour(60)->by('discussion-join:ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('discussion-message', fn (Request $request) => [
+            Limit::perMinute(10)->by('discussion-message:user:'.$request->user()->getKey().'|room:'.(string) $request->route('room')),
+            Limit::perMinute(30)->by('discussion-message:ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('discussion-channel-auth', fn (Request $request) => [
+            Limit::perMinute(60)->by('discussion-channel-auth:user:'.$request->user()->getKey()),
+            Limit::perMinute(120)->by('discussion-channel-auth:ip:'.$request->ip()),
+        ]);
         RateLimiter::for('review-report', fn (Request $request) => [
             Limit::perHour(5)->by('review-report:user:'.$request->user()->getKey()),
             Limit::perHour(20)->by('review-report:ip:'.$request->ip()),

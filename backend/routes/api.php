@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\AdminMovieInsightsController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CollectionController;
+use App\Http\Controllers\Api\V1\DiscussionModerationController;
+use App\Http\Controllers\Api\V1\DiscussionRoomController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\FirebaseLinkAuthorizationController;
 use App\Http\Controllers\Api\V1\FirebasePasswordController;
@@ -56,6 +58,18 @@ Route::prefix('v1/movies')->withoutMiddleware(EnsureFrontendRequestsAreStateful:
             ->middleware([EnsureActiveAccount::class, 'throttle:review-report']);
     });
 
+Route::prefix('v1')->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->middleware(['web', PreventAuthCaching::class, 'auth:sanctum', EnsureAccountAccess::class, EnsureVerifiedAccount::class])->group(function (): void {
+        Route::post('movies/{tmdb_id}/discussion-room/join', [DiscussionRoomController::class, 'join'])
+            ->middleware('throttle:discussion-join');
+        Route::get('discussion-rooms/{room}', [DiscussionRoomController::class, 'show'])->middleware('throttle:discussion-read');
+        Route::get('discussion-rooms/{room}/messages', [DiscussionRoomController::class, 'history'])->middleware('throttle:discussion-read');
+        Route::post('discussion-rooms/{room}/messages', [DiscussionRoomController::class, 'send'])
+            ->middleware([EnsureActiveAccount::class, 'throttle:discussion-message']);
+        Route::delete('discussion-rooms/{room}/membership', [DiscussionRoomController::class, 'leave'])
+            ->middleware('throttle:discussion-read');
+    });
+
 Route::prefix('v1/admin')->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
     ->middleware(['web', PreventAuthCaching::class, 'auth:sanctum', EnsureAccountAccess::class,
         EnsureVerifiedAccount::class, EnsureRole::class.':moderator'])->group(function (): void {
@@ -69,6 +83,9 @@ Route::prefix('v1/admin')->withoutMiddleware(EnsureFrontendRequestsAreStateful::
             Route::post('reports/{id}/resolve', [ModerationController::class, 'resolve'])->middleware('throttle:admin-write');
             Route::post('reports/{id}/dismiss', [ModerationController::class, 'dismiss'])->middleware('throttle:admin-write');
             Route::get('reviews', [ModerationController::class, 'reviews'])->middleware('throttle:admin-read');
+            Route::put('discussion/messages/{message}/visibility', [DiscussionModerationController::class, 'message'])->middleware('throttle:admin-write');
+            Route::put('discussion/rooms/{room}/members/{user}/status', [DiscussionModerationController::class, 'member'])->middleware('throttle:admin-write');
+            Route::put('discussion/rooms/{room}/status', [DiscussionModerationController::class, 'room'])->middleware('throttle:admin-write');
             Route::get('reviews/{id}', [ModerationController::class, 'review'])->middleware('throttle:admin-read');
             Route::put('reviews/{id}/visibility', [ModerationController::class, 'visibility'])->middleware('throttle:admin-write');
             Route::put('reviews/{id}/spoiler', [ModerationController::class, 'spoiler'])->middleware('throttle:admin-write');

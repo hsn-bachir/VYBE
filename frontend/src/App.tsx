@@ -35,6 +35,7 @@ const ModerationActionsPage = lazy(() => import('./features/moderation/pages/Mod
 const CollectionsPage = lazy(() => import('./features/collections/pages/CollectionsPage'))
 const CollectionDetailsPage = lazy(() => import('./features/collections/pages/CollectionDetailsPage'))
 const MovieDetailsPage = lazy(() => import('./features/movies/pages/MovieDetailsPage').then(module => ({ default: module.MovieDetailsPage })))
+const DiscussionRoomPage = lazy(() => import('./features/discussions/pages/DiscussionRoomPage'))
 
 export default function App() {
   return <Routes>
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/discover" element={<DiscoverPage />} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>
+        <Route path="/movies/:tmdbId/discussion" element={<Suspense fallback={<VybeLoader label="Opening the discussion…" />}><DiscussionRoomPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
         <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
         <Route element={<RequireAdmin />}>
