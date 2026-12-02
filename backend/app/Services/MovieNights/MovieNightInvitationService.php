@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class MovieNightInvitationService
 {
-    public function __construct(private MovieNightRules $rules) {}
+    public function __construct(private MovieNightRules $rules, private MovieNightNotificationService $notifications) {}
 
     public function eligible(User $actor, int $id, string $prefix, int $page, int $perPage): array
     {
@@ -32,7 +32,10 @@ class MovieNightInvitationService
 
     public function create(User $actor, int $id, int $targetId): MovieNightInvitation
     {
-        return DB::transaction(function () use ($actor, $id, $targetId): MovieNightInvitation {
+        $users = $this->notifications->usersToLock($actor, $id, 'movie_night_invitation', $targetId);
+
+        return DB::transaction(function () use ($actor, $id, $targetId, $users): MovieNightInvitation {
+            $locked = $this->notifications->lockUsers($users);
             $actor = AccountAccess::lock($actor, community: true);
             $night = MovieNight::query()->forMember($actor)->whereKey($id)->lockForUpdate()->firstOrFail();
             $this->rules->assertOpen($night);
@@ -49,6 +52,7 @@ class MovieNightInvitationService
             $invitation->movieNight()->associate($night);
             $invitation->invitedUser()->associate($target);
             $invitation->save();
+            $this->notifications->record($night, $actor, 'movie_night_invitation', $locked, $invitation);
 
             return $invitation->refresh()->unsetRelation('movieNight')->load('invitedUser:id,username,avatar_url');
         }, 3);

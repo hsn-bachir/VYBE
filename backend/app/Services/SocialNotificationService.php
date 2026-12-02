@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Report;
 use App\Models\SocialNotification;
 use App\Models\User;
+use App\Services\MovieNights\MovieNightNotificationService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +50,7 @@ class SocialNotificationService
         return $query->where(function (Builder $kinds) use ($table): void {
             $kinds->where(function (Builder $follow) use ($table): void {
                 $follow->where($table.'.kind', 'follow')->whereNull($table.'.report_id')->whereNotNull($table.'.actor_id')
+                    ->whereNull($table.'.movie_night_id')->whereNull($table.'.movie_night_invitation_id')->whereNull($table.'.movie_night_event_sequence')
                     ->whereExists(function (Builder $actors) use ($table): void {
                         $actors->selectRaw('1')->from('users as eligible_actor')->whereColumn('eligible_actor.id', $table.'.actor_id')
                             ->whereIn('eligible_actor.account_status', [User::STATUS_ACTIVE, User::STATUS_RESTRICTED])
@@ -56,9 +58,45 @@ class SocialNotificationService
                     });
             })->orWhere(function (Builder $system) use ($table): void {
                 $system->where($table.'.kind', 'report_reviewed')->whereNull($table.'.actor_id')->whereNotNull($table.'.report_id')
+                    ->whereNull($table.'.movie_night_id')->whereNull($table.'.movie_night_invitation_id')->whereNull($table.'.movie_night_event_sequence')
                     ->whereExists(function (Builder $reports) use ($table): void {
                         $reports->selectRaw('1')->from('reports as source')->whereColumn('source.id', $table.'.report_id')
                             ->whereColumn('source.reporter_id', $table.'.recipient_id')->whereIn('source.status', ['resolved', 'dismissed']);
+                    });
+            })->orWhere(function (Builder $movie) use ($table): void {
+                $movie->whereIn($table.'.kind', MovieNightNotificationService::KINDS)
+                    ->whereNull($table.'.actor_id')->whereNull($table.'.report_id')
+                    ->where($table.'.movie_night_event_sequence', '>', 0)
+                    ->whereExists(function (Builder $night) use ($table): void {
+                        $night->selectRaw('1')->from('movie_nights as event')->whereColumn('event.id', $table.'.movie_night_id')
+                            ->whereColumn($table.'.movie_night_event_sequence', '<=', 'event.notification_sequence')
+                            ->where(function (Builder $audience) use ($table): void {
+                                $audience->where(function (Builder $rsvp) use ($table): void {
+                                    $rsvp->whereIn($table.'.kind', ['movie_night_invitation_accepted', 'movie_night_invitation_declined'])
+                                        ->whereColumn('event.host_user_id', $table.'.recipient_id')
+                                        ->whereExists(function (Builder $source) use ($table): void {
+                                            $source->selectRaw('1')->from('movie_night_invitations as source_invitation')
+                                                ->whereColumn('source_invitation.id', $table.'.movie_night_invitation_id')
+                                                ->whereColumn('source_invitation.movie_night_id', 'event.id');
+                                        });
+                                })->orWhere(function (Builder $member) use ($table): void {
+                                    $member->whereColumn('event.host_user_id', '<>', $table.'.recipient_id')
+                                        ->whereExists(function (Builder $invitation) use ($table): void {
+                                            $invitation->selectRaw('1')->from('movie_night_invitations as membership')
+                                                ->whereColumn('membership.movie_night_id', 'event.id')
+                                                ->whereColumn('membership.invited_user_id', $table.'.recipient_id')
+                                                ->where(function (Builder $kind) use ($table): void {
+                                                    $kind->where(fn (Builder $q) => $q->where($table.'.kind', 'movie_night_invitation')
+                                                        ->whereColumn('membership.id', $table.'.movie_night_invitation_id'))
+                                                        ->orWhere(fn (Builder $q) => $q->where($table.'.kind', 'movie_night_winner_selected')
+                                                            ->where('event.status', 'finalized')->where('membership.rsvp_status', 'accepted')->whereNull($table.'.movie_night_invitation_id'))
+                                                        ->orWhere(fn (Builder $q) => $q->where($table.'.kind', 'movie_night_cancelled')
+                                                            ->where('event.status', 'cancelled')->whereNull($table.'.movie_night_invitation_id'))
+                                                        ->orWhere(fn (Builder $q) => $q->where($table.'.kind', 'movie_night_rescheduled')->whereNull($table.'.movie_night_invitation_id'));
+                                                });
+                                        });
+                                });
+                            });
                     });
             });
         });
@@ -85,10 +123,17 @@ class SocialNotificationService
             return ['entries' => collect(), 'meta' => ['per_page' => $perPage, 'next_before_id' => null, 'read_through_id' => null]];
         }
         $rows = $this->visible($current->id)->leftJoin('users as actor', 'actor.id', '=', 'n.actor_id')
-            ->when($category !== 'all', fn (Builder $query) => $query->where('n.kind', $category === 'social' ? 'follow' : 'report_reviewed'))
+            ->leftJoin('movie_nights as notification_night', 'notification_night.id', '=', 'n.movie_night_id')
+            ->leftJoin('movie_night_invitations as notification_membership', function ($join) use ($current): void {
+                $join->on('notification_membership.movie_night_id', '=', 'n.movie_night_id')->where('notification_membership.invited_user_id', $current->id);
+            })
+            ->when($category !== 'all', fn (Builder $query) => $query->whereIn('n.kind', $category === 'social' ? ['follow'] : ['report_reviewed', ...MovieNightNotificationService::KINDS]))
             ->when($before !== null, fn (Builder $query) => $query->where('n.id', '<', $before))
             ->when($boundary !== null, fn (Builder $query) => $query->where('n.id', '<=', $boundary))
-            ->select(['n.id', 'n.kind', 'n.created_at', 'n.read_at', 'actor.id as actor_id', 'actor.username', 'actor.avatar_url'])
+            ->select(['n.id', 'n.kind', 'n.created_at', 'n.read_at', 'actor.id as actor_id', 'actor.username', 'actor.avatar_url',
+                'notification_night.id as night_id', 'notification_night.title as night_title', 'notification_night.starts_at as night_starts_at',
+                'notification_night.timezone as night_timezone', 'notification_night.status as night_status',
+                'notification_night.host_user_id as night_host', 'notification_membership.rsvp_status as night_rsvp'])
             ->orderByDesc('n.id')->limit($perPage + 1)->get();
         $more = $rows->count() > $perPage;
         $entries = $rows->take($perPage)->values();

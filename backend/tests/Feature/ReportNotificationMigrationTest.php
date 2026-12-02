@@ -12,6 +12,12 @@ use Tests\MigrationTestCase;
 
 class ReportNotificationMigrationTest extends MigrationTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        (require database_path('migrations/2026_12_02_000001_add_movie_night_sources_to_social_notifications.php'))->down();
+    }
+
     private function migration(): object
     {
         return require database_path('migrations/2026_11_29_000001_add_report_source_to_social_notifications.php');

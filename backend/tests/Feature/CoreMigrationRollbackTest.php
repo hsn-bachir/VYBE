@@ -56,6 +56,7 @@ class CoreMigrationRollbackTest extends MigrationTestCase
 
     public function test_review_moderation_migration_rolls_back_and_preserves_reviews(): void
     {
+        (require database_path('migrations/2026_12_02_000001_add_movie_night_sources_to_social_notifications.php'))->down();
         // Roll back the new dependent FK before exercising the original report migration.
         $notifications = require database_path('migrations/2026_11_29_000001_add_report_source_to_social_notifications.php');
         $notifications->down();
