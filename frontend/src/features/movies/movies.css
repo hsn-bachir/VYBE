@@ -141,7 +141,7 @@
   .account-nav { margin-left: auto; }
   .account-nav .button { font-size: .68rem; min-height: 36px; padding: .35rem .6rem; }
   .account-nav > a:first-child { font-size: .72rem; }
-  .discovery-nav { order: 3; width: 100%; justify-content: flex-start; margin: 0; gap: 2rem; }
+  .discovery-nav { order: 3; width: 100%; justify-content: flex-start; margin: 0; gap: 1rem; }
   .discovery-nav a { font-size: .78rem; padding-bottom: 1rem; }
   .public-content { padding-top: 1rem; }
   .movie-section { margin-top: 2.5rem; }

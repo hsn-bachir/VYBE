@@ -80,7 +80,7 @@ it('invalidates matching public lists/personal review and preserves ratings and 
   const invalidate = vi.spyOn(client, 'invalidateQueries')
   expect(await synchronizeReview(client, 7, 550, review)).toBe(true)
   expect(client.getQueryData(reviewKeys.own(7, 550))).toEqual(review)
-  expect(invalidate.mock.calls.map(([options]) => options?.queryKey)).toEqual([reviewKeys.own(7, 550), reviewKeys.lists(550), ['me', 7, 'profile']])
+  expect(invalidate.mock.calls.map(([options]) => options?.queryKey)).toEqual([reviewKeys.own(7, 550), reviewKeys.lists(550), ['me', 7, 550, 'sentiment'], ['movies', 550, 'sentiment'], ['me', 7, 'profile']])
   expect(client.getQueryState(['movies', 'ratings', 550])?.isInvalidated).toBe(false)
   expect(client.getQueryState(['library', 7, 'collections', 1])?.isInvalidated).toBe(false)
   expect(client.getQueryState(['library', 7, 'watchlist', 1])?.isInvalidated).toBe(false)

@@ -7,4 +7,16 @@
 .recommendation-actions{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.5rem}
 .recommendation-actions .button{font-size:.72rem;padding:.35rem .45rem;min-height:2rem}
 .recommendation-actions p{font-size:.8rem}
+.weather-picker{margin-bottom:4rem;min-width:0}
+.weather-picker .section-heading p:not(.eyebrow){color:var(--color-muted);max-width:42rem}
+.weather-search{display:flex;align-items:end;flex-wrap:wrap;gap:1rem;margin:1.4rem 0 1rem;max-width:40rem}
+.weather-search .field{flex:1 1 16rem;min-width:0}
+.weather-search .button{margin-bottom:.15rem}
+.weather-city-results{margin:1rem 0 2rem}
+.weather-city-results ul{list-style:none;display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0 0;padding:0}
+.weather-city-results button{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-foreground);padding:.65rem .9rem;cursor:pointer}
+.weather-city-results button:hover,.weather-city-results button:focus-visible{border-color:var(--color-primary);outline-color:var(--color-primary)}
+.weather-results{margin-top:2rem}
+.weather-attribution{font-size:.78rem}
+.weather-attribution a{color:var(--color-primary);text-decoration:underline}
 @media(max-width:600px){.for-you-page{padding-block:2rem}.for-you-intro{margin-bottom:2rem}.recommendation-section{margin-bottom:2.5rem}}

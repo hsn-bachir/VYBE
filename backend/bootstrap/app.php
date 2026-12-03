@@ -2,6 +2,9 @@
 
 use App\Exceptions\AvatarUnavailable;
 use App\Exceptions\MovieNightTie;
+use App\Http\Middleware\EnsureAccountAccess;
+use App\Http\Middleware\EnsureVerifiedAccount;
+use App\Http\Middleware\PreventAuthCaching;
 use App\Integrations\MovieCatalog\CatalogFailure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
@@ -18,6 +21,14 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => [
+        'web',
+        'auth:sanctum',
+        PreventAuthCaching::class,
+        EnsureAccountAccess::class,
+        EnsureVerifiedAccount::class,
+        'throttle:discussion-channel-auth',
+    ]])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
         // Private JSON APIs have no server-rendered login route.

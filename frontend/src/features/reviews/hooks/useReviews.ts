@@ -29,6 +29,8 @@ export async function synchronizeReview(client: QueryClient, owner: number, movi
   client.setQueryData(reviewKeys.own(owner, movie), result)
   void client.invalidateQueries({ queryKey: reviewKeys.own(owner, movie), exact: true })
   void client.invalidateQueries({ queryKey: reviewKeys.lists(movie) })
+  void client.invalidateQueries({ queryKey: ['me', owner, movie, 'sentiment'] })
+  void client.invalidateQueries({ queryKey: ['movies', movie, 'sentiment'] })
   void client.invalidateQueries({ queryKey: profileKey(owner), exact: true })
   return isCurrent(client, owner)
 }

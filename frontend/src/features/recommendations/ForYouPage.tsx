@@ -10,6 +10,7 @@ import { MovieGridSkeleton } from '../movies/components/MovieGrid'
 import { MovieState } from '../movies/components/MovieState'
 import { movieError } from '../movies/api/moviesApi'
 import { recommendationOptions } from './recommendations'
+import { WeatherSection } from './WeatherSection'
 import './recommendations.css'
 
 const SaveCollectionDialog = lazy(() => import('../collections/components/SaveCollectionDialog'))
@@ -32,6 +33,7 @@ export default function ForYouPage() {
   useLibraryAccessError(result.error, owner)
   return <div className="for-you-page">
     <AnimatedContent className="for-you-intro"><p className="eyebrow">Your next great story</p><h1>For You<span className="accent-period">.</span></h1><p>A little of what you love. A little you have yet to discover.</p><Link className="text-link" to="/library">Shape your picks in your library ↗</Link></AnimatedContent>
+    <WeatherSection owner={owner} />
     {result.isPending ? <MovieGridSkeleton count={12} label="Finding your next films" /> : result.isError ? <MovieState title="Your next story is taking a moment." retry={() => void result.refetch()}>{movieError(result.error)}</MovieState>
       : <>{result.data.meta.partial && <p className="freshness-note" role="status">Some movie sources are unavailable. Here are the picks we could find. <button onClick={() => void result.refetch()}>Retry</button></p>}
         {result.data.data.sections.some(section => section.movies.length) ? result.data.data.sections.filter(section => section.movies.length).map(section => <section key={section.id} className="movie-section recommendation-section" aria-labelledby={`recommendation-${section.id}`}>

@@ -105,6 +105,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(AdministrativeAction::class, 'actor_id');
     }
 
+    public function discussionMemberships(): HasMany
+    {
+        return $this->hasMany(DiscussionRoomMember::class);
+    }
+
+    public function discussionMessages(): HasMany
+    {
+        return $this->hasMany(DiscussionMessage::class);
+    }
+
     public function accountInvitations(): HasMany
     {
         return $this->hasMany(AccountInvitation::class);

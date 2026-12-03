@@ -11,23 +11,25 @@ export function MovieNavigation({
   const nav = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
 
-  const section = pathname === "/activity" ? "activity" :
-    pathname === "/"
+  const section = pathname === "/activity"
+    ? "activity"
+    : pathname === "/"
       ? "home"
       : pathname === "/for-you"
         ? "for-you"
-        : pathname.startsWith("/library")
-          ? "library"
-          : pathname === "/collections" || pathname.startsWith("/collections/")
-            ? "collections"
-            : pathname === "/movie-nights" ||
-                pathname.startsWith("/movie-nights/")
-              ? "movie-nights"
-              : pathname.startsWith("/discover") ||
-                  pathname.startsWith("/movies/")
-                ? "discover"
-                : null;
-
+        : pathname === "/cinemas"
+          ? "cinemas"
+          : pathname.startsWith("/library")
+            ? "library"
+            : pathname === "/collections" || pathname.startsWith("/collections/")
+              ? "collections"
+              : pathname === "/movie-nights" ||
+                  pathname.startsWith("/movie-nights/")
+                ? "movie-nights"
+                : pathname.startsWith("/discover") ||
+                    pathname.startsWith("/movies/")
+                  ? "discover"
+                  : null;
   const position = useCallback((snap = false) => {
     const bar = nav.current;
     const line = indicator.current;
@@ -106,6 +108,15 @@ export function MovieNavigation({
           aria-current={section === "for-you" ? "page" : undefined}
         >
           For You
+        </Link>
+      )}
+
+      {showLibrary && (
+        <Link
+          to="/cinemas"
+          aria-current={section === "cinemas" ? "page" : undefined}
+        >
+          Cinemas
         </Link>
       )}
 

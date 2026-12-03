@@ -40,6 +40,7 @@ export function AppLayout() {
     if (location.pathname === '/notifications') { document.title = 'Notifications — VYBE'; return }
     if (location.pathname === '/activity') { document.title = 'Activity — VYBE'; return }
     if (location.pathname === '/for-you') { document.title = 'For You — VYBE'; return }
+    if (location.pathname === '/cinemas') { document.title = 'Nearby Cinemas — VYBE'; return }
     if (/^\/users\/[^/]+\/followers$/.test(location.pathname)) { document.title = 'Followers — VYBE'; return }
     if (/^\/users\/[^/]+\/following$/.test(location.pathname)) { document.title = 'Following — VYBE'; return }
     if (location.pathname.startsWith('/users/')) { document.title = 'Public profile — VYBE'; return }

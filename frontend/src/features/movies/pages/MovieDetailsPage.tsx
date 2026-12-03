@@ -6,6 +6,7 @@ import { DeferredSection } from '../../../components/ui/DeferredSection'
 import { SectionSkeleton } from '../../../components/ui/SectionSkeleton'
 import AnimatedContent from '../../../components/react-bits/AnimatedContent'
 import { LibraryActions } from '../../library/components/LibraryActions'
+import { DiscussionEntry } from '../../discussions/components/DiscussionEntry'
 import { movieError } from '../api/moviesApi'
 import { releaseYear } from '../api/images'
 import { MovieCast } from '../components/MovieCast'
@@ -13,6 +14,7 @@ import { MovieImage } from '../components/MovieImage'
 import { MovieGrid } from '../components/MovieGrid'
 import { MovieDetailsSkeleton } from '../components/MovieDetailsSkeleton'
 import { MovieRating } from '../components/MovieRating'
+import { ReleaseCalendarAction } from '../components/ReleaseCalendarAction'
 import { MovieState } from '../components/MovieState'
 import { useMovieDetails, useMovieExperience, validMovieId } from '../hooks/useMovies'
 import { trailerEmbed } from '../lib/trailer'
@@ -22,6 +24,7 @@ import '../../library/library.css'
 
 const TrailerDialog = lazy(() => import('../components/TrailerDialog'))
 const CommunityReviewsSection = lazy(() => import('../../reviews/components/CommunityReviewsSection'))
+const CommunityToneSection = lazy(() => import('../../reviews/components/CommunityToneSection'))
 
 function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: boolean; back: string }) {
   const experience = useMovieExperience(String(movie.tmdb_id), true)
@@ -40,6 +43,7 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
           {movie.genres.length > 0 && <ul className="genre-list" aria-label="Genres">{movie.genres.map(genre => <li key={genre.id}>{genre.name}</li>)}</ul>}
           {trailer && <Button className="trailer-cta" onClick={() => setPlaying(true)}><span aria-hidden="true">▶</span> Watch {trailer.type === 'Teaser' ? 'Teaser' : 'Trailer'}</Button>}
           <LibraryActions id={movie.tmdb_id} title={movie.title} />
+          <ReleaseCalendarAction movie={movie} />
         </div>
       </div>
     </section>
@@ -65,6 +69,8 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
     </section>
     {experience.isPending ? <div className="cast-skeleton" role="status" aria-label="Loading cast"><div className="detail-skeleton-heading skeleton" /><div className="cast-strip" aria-hidden="true">{[0, 1, 2, 3].map(i => <div className="cast-skeleton-card skeleton" key={i} />)}</div></div> : data && <MovieCast cast={data.cast} />}
     <DeferredSection fallback={<SectionSkeleton label="Community opinions" />}><Suspense fallback={<SectionSkeleton label="Loading community opinions" />}><CommunityReviewsSection movie={movie.tmdb_id} title={movie.title} /></Suspense></DeferredSection>
+    <DeferredSection fallback={<SectionSkeleton label="Community tone" />}><Suspense fallback={<SectionSkeleton label="Loading community tone" />}><CommunityToneSection movie={movie.tmdb_id} /></Suspense></DeferredSection>
+    <DiscussionEntry movie={movie.tmdb_id} title={movie.title} />
     {!!data?.related.length && <section className="film-related" aria-labelledby="related-heading"><div className="section-heading"><div><p className="eyebrow">Keep the story going</p><h2 id="related-heading">More to discover<span className="accent-period">.</span></h2></div></div><p className="related-credit">Related films from TMDB</p><MovieGrid movies={data.related} /></section>}
     {playing && trailer && <Suspense fallback={<p role="status">Opening trailer…</p>}><TrailerDialog trailer={trailer} title={movie.title} onClose={() => setPlaying(false)} /></Suspense>}
   </article>

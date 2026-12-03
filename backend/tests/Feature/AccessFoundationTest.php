@@ -33,6 +33,11 @@ class AccessFoundationTest extends TestCase
         }
     }
 
+    public function test_migration_owned_realtime_delivery_lock_survives_test_cleanup(): void
+    {
+        $this->assertDatabaseHas('discussion_realtime_delivery_locks', ['id' => 1, 'name' => 'global']);
+    }
+
     public function test_public_registration_cannot_choose_privileged_fields(): void
     {
         $this->postJson('/api/v1/auth/register', [

@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\DiscussionRealtimeRevoker;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -64,8 +65,11 @@ class AuthController extends Controller
         return new UserResource($request->user());
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request, DiscussionRealtimeRevoker $realtimeRevoker)
     {
+        if ($request->user()) {
+            $realtimeRevoker->global((int) $request->user()->id);
+        }
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

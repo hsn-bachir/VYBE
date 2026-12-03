@@ -16,6 +16,7 @@ const CreateMovieNightPage = lazy(() => import('./features/movie-nights/pages/Cr
 const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/MovieNightDetailPage'))
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
+const NearbyCinemasPage = lazy(() => import('./features/places/NearbyCinemasPage'))
 const FollowingActivityPage = lazy(() => import('./features/activity/pages/FollowingActivityPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
 const LibraryOverviewPage = lazy(() => import('./features/library/pages/LibraryOverviewPage'))
@@ -45,6 +46,7 @@ const ModerationActionsPage = lazy(() => import('./features/moderation/pages/Mod
 const CollectionsPage = lazy(() => import('./features/collections/pages/CollectionsPage'))
 const CollectionDetailsPage = lazy(() => import('./features/collections/pages/CollectionDetailsPage'))
 const MovieDetailsPage = lazy(() => import('./features/movies/pages/MovieDetailsPage').then(module => ({ default: module.MovieDetailsPage })))
+const DiscussionRoomPage = lazy(() => import('./features/discussions/pages/DiscussionRoomPage'))
 
 export default function App() {
   return <Routes>
@@ -58,12 +60,14 @@ export default function App() {
       <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>
+        <Route path="/movies/:tmdbId/discussion" element={<Suspense fallback={<VybeLoader label="Opening the discussion…" />}><DiscussionRoomPage /></Suspense>} />
         <Route path="/movie-nights" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense>} />
         <Route path="/movie-nights/new" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><CreateMovieNightPage /></Suspense>} />
         <Route path="/movie-nights/:nightId" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightDetailPage /></Suspense>} />
         <Route path="/notifications" element={<Suspense fallback={<VybeLoader label="Opening notifications…" />}><NotificationsPage /></Suspense>} />
         <Route path="/activity" element={<Suspense fallback={<VybeLoader label="Opening following activity…" />}><FollowingActivityPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
+        <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
         <Route element={<RequireAdmin />}>
           <Route path="/admin" element={<Suspense fallback={<VybeLoader label="Opening administration…" />}><AdminPage /></Suspense>} />
           <Route path="/admin/reports" element={<Suspense fallback={<VybeLoader label="Opening reports…" />}><ReportsPage /></Suspense>} />

@@ -31,6 +31,10 @@
 .cinematic-title .genre-list { margin: 1rem 0 1.5rem; }
 .cinematic-title .genre-list li { color: var(--color-foreground); background: color-mix(in srgb, var(--color-background) 40%, transparent); }
 .button.trailer-cta { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-background); min-height: 48px; }
+.release-calendar-action { display: grid; justify-items: start; gap: .35rem; margin-top: 1rem; max-width: 55ch; }
+.release-calendar-action .button { min-height: 44px; }
+.release-calendar-action > p, .release-calendar-action div p { margin: 0; color: var(--color-muted); font-size: .72rem; line-height: 1.5; }
+.release-calendar-action div:empty { display: none; }
 .film-story { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 5rem; padding: 4.5rem 1rem; }
 .film-story .eyebrow { font-size: .65rem; margin: 0 0 .7rem; }
 .film-overview { font-size: 1rem; line-height: 1.95; color: color-mix(in srgb, var(--color-foreground) 80%, var(--color-muted)); white-space: pre-line; margin-top: 1.5rem; }
@@ -92,6 +96,7 @@
   .cinematic-meta { gap: .8rem; font-size: .75rem; }
   .movie-tagline { font-size: .85rem; }
   .cinematic-title > .trailer-cta { width: 100%; }
+  .release-calendar-action, .release-calendar-action .button { width: 100%; }
   .film-story { grid-template-columns: 1fr; padding-block: 3rem; gap: 2rem; }
   .film-overview { font-size: .9rem; }
   .film-facts { padding: 1.25rem; }

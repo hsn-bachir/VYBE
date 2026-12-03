@@ -58,7 +58,8 @@ class ReportNotificationPerformanceTest extends MigrationTestCase
                 app(ModerationService::class)->resolve($moderator, $report->id, 'hide', null);
             }
             $counts[$action] = count(DB::getQueryLog());
-            $this->assertSame($action === 'dismiss' ? 12 : 15, $counts[$action]);
+            // Hiding also removes the M6 sentiment projection for the review.
+            $this->assertSame($action === 'dismiss' ? 12 : 16, $counts[$action]);
         }
         DB::disableQueryLog();
         fwrite(STDOUT, 'report_notification_sql '.json_encode($counts)."\n");
