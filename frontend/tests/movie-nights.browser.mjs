@@ -53,7 +53,7 @@ export async function runMovieNightDashboardChecks(page, base = 'http://127.0.0.
   for (const label of ['Hosting', 'Going']) assert(await page.getByText(label, { exact: true }).count() > 0, `Missing ${label}`)
   assert(await page.getByRole('link', { name: 'Create Movie Night', exact: false }).count() === 1, 'Create action missing')
   const nav = page.getByRole('navigation', { name: 'Movie navigation', exact: true })
-  assert((await nav.getByRole('link').allTextContents()).join('|') === 'Home|Discover|For You|Cinemas|Library|Movie Nights', 'Navigation order changed')
+  assert((await nav.getByRole('link').allTextContents()).join('|') === 'Home|Discover|Collections|Activity|For You|Cinemas|Library|Movie Nights', 'Navigation order changed')
   assert(await nav.getByRole('link', { name: 'Movie Nights', exact: true }).getAttribute('aria-current') === 'page', 'Section nav not active')
   assert(await page.locator('.night-relationship.is-pending, .night-relationship.is-declined').count() === 0, 'My nights contains unaccepted invitations')
   checks.push('Dashboard heading, navigation, creation and hosted/accepted-only cards')

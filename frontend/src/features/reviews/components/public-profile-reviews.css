@@ -1,0 +1,12 @@
+.public-profile-reviews { min-width: 0; margin-block: 2rem; }
+.public-review-list { display: grid; gap: 1.5rem; }
+.public-review-entry { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.public-review-movie { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.public-review-entry .review-card { min-width: 0; overflow-wrap: anywhere; }
+.public-review-movie .movie-card h3 { font-size: .9rem; overflow-wrap: anywhere; }
+.public-review-movie .card-meta { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .public-review-entry { grid-template-columns: 84px minmax(0, 1fr); gap: .85rem; }
+  .public-review-entry .review-card-header { flex-wrap: wrap; }
+  .public-review-entry .review-spoiler-notice { flex-wrap: wrap; }
+}

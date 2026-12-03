@@ -16,11 +16,15 @@ use Illuminate\Validation\ValidationException;
 /** Shared RSVP and finalization transitions used by the Movie Night HTTP adapters. */
 class MovieNightTransitions
 {
-    public function __construct(private MovieNightRules $rules) {}
+    public function __construct(private MovieNightRules $rules, private MovieNightNotificationService $notifications) {}
 
     public function respond(User $actor, int $nightId, MovieNightRsvp $response): MovieNightInvitation
     {
-        return DB::transaction(function () use ($actor, $nightId, $response): MovieNightInvitation {
+        $kind = $response === MovieNightRsvp::Accepted ? 'movie_night_invitation_accepted' : 'movie_night_invitation_declined';
+        $users = $this->notifications->usersToLock($actor, $nightId, $kind);
+
+        return DB::transaction(function () use ($actor, $nightId, $response, $kind, $users): MovieNightInvitation {
+            $locked = $this->notifications->lockUsers($users);
             $actor = AccountAccess::lock($actor, community: true);
             $night = $this->lockedMember($actor, $nightId);
             $this->rules->assertOpen($night);
@@ -33,6 +37,7 @@ class MovieNightTransitions
             $this->rules->assertOpen($night);
             if ($invitation->rsvp_status !== $response) {
                 $invitation->update(['rsvp_status' => $response, 'responded_at' => now()]);
+                $this->notifications->record($night, $actor, $kind, $locked, $invitation);
             }
             if ($response === MovieNightRsvp::Declined) {
                 $night->votes()->where('voting_user_id', $actor->id)->delete();
@@ -44,7 +49,10 @@ class MovieNightTransitions
 
     public function finalize(User $actor, int $nightId, ?int $chosenTmdbId = null): MovieNight
     {
-        return DB::transaction(function () use ($actor, $nightId, $chosenTmdbId): MovieNight {
+        $users = $this->notifications->usersToLock($actor, $nightId, 'movie_night_winner_selected');
+
+        return DB::transaction(function () use ($actor, $nightId, $chosenTmdbId, $users): MovieNight {
+            $locked = $this->notifications->lockUsers($users);
             $actor = AccountAccess::lock($actor, community: true);
             $night = MovieNight::query()->visibleTo($actor)->whereKey($nightId)->lockForUpdate()->firstOrFail();
             Gate::forUser($actor)->authorize('view', $night);
@@ -65,6 +73,7 @@ class MovieNightTransitions
             }
             $night->forceFill(['status' => MovieNightStatus::Finalized, 'finalized_tmdb_id' => $winner->tmdb_id,
                 'finalized_at' => now()])->save();
+            $this->notifications->record($night, $actor, 'movie_night_winner_selected', $locked);
 
             return $night;
         }, 3);

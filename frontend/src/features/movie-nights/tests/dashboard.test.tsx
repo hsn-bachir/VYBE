@@ -45,7 +45,11 @@ it.each(['/movie-nights', '/movie-nights/new', '/movie-nights/12'])('highlights 
 it('keeps Nearby Cinemas and Movie Nights in the integrated personal navigation', () => {
   const html = render(setup(), '/cinemas', <MovieNavigation showLibrary />)
   expect(html).toContain('aria-current="page" href="/cinemas"')
+  expect(html).toContain('href="/collections"')
+  expect(html).toContain('href="/activity"')
   expect(html).toContain('href="/movie-nights"')
+  expect(html.indexOf('>Collections</a>')).toBeLessThan(html.indexOf('>Activity</a>'))
+  expect(html.indexOf('>Activity</a>')).toBeLessThan(html.indexOf('>Cinemas</a>'))
   expect(html.indexOf('>Cinemas</a>')).toBeLessThan(html.indexOf('>Library</a>'))
   expect(html.indexOf('>Library</a>')).toBeLessThan(html.indexOf('>Movie Nights</a>'))
 })

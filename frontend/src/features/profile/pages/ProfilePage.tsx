@@ -10,6 +10,7 @@ import { ProfileEditor } from '../components/ProfileEditor'
 import { AvatarEditor } from '../components/AvatarEditor'
 import type { ProfileValues } from '../types/profile.types'
 import '../profile.css'
+import { ActivityPrivacySettings } from '../../activity/components/ActivityPrivacySettings'
 
 function ProfileExperience({ owner }: { owner: number }) {
   const result = useQuery(profileOptions(owner)), [editing, setEditing] = useState(false), [feedback, setFeedback] = useState(''), [avatarRevision, setAvatarRevision] = useState(0)
@@ -30,6 +31,7 @@ function ProfileExperience({ owner }: { owner: number }) {
     <section className="profile-journey" aria-labelledby="profile-journey"><div className="profile-section-heading"><div><p className="eyebrow">Your movie journey</p><h2 id="profile-journey">A life in films<span className="accent-period">.</span></h2></div><Link to="/discover">Find your next film ↗</Link></div><div className="profile-statistics"><Link className="profile-stat" to="/library/watched"><span>{profile.statistics.watched_count.toLocaleString()}</span><span>Movies watched <span aria-hidden="true">↗</span></span></Link><Link className="profile-stat" to="/library/watchlist"><span>{profile.statistics.watchlist_count.toLocaleString()}</span><span>On your watchlist <span aria-hidden="true">↗</span></span></Link><div className="profile-stat"><span>{profile.statistics.review_count.toLocaleString()}</span><span>Reviews written</span></div></div></section>
     <div className="profile-details-grid"><AvatarEditor key={avatarRevision} username={user.username} url={user.avatar_url} pending={mutation.isPending} error={mutation.variables?.action !== 'edit' && mutation.isError ? mutation.error : null} onUpload={file => { setFeedback(''); mutation.reset(); mutation.mutate({ action: 'upload', file }) }} onRemove={() => { setFeedback(''); mutation.reset(); mutation.mutate({ action: 'remove' }) }} /><section className="profile-account" aria-labelledby="profile-account"><h2 id="profile-account">Account details</h2><dl><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Email status</dt><dd>{user.email_verified_at ? 'Verified' : 'Not verified'}</dd></div><div><dt>Member since</dt><dd>{member}</dd></div></dl><p>Only you can see these account details.</p></section></div>
     <section className="profile-library" aria-labelledby="profile-library"><div><h2 id="profile-library">Your personal library</h2><p>Keep your next watch and all-time favorites in one place.</p></div><nav aria-label="Personal library"><Link to="/library/watchlist">Watchlist ↗</Link><Link to="/library/watched">Watched ↗</Link><Link to="/library/collections">Collections ↗</Link></nav></section>
+    <div id="activity-sharing"><ActivityPrivacySettings owner={owner} /></div>
     {editing && <ProfileEditor initial={draft ?? { username: user.username, bio: profile.bio }} pending={mutation.isPending} error={mutation.isError ? mutation.error : null} onSave={values => mutation.mutate({ action: 'edit', values })} onClose={values => { setDraft(values); setFeedback('Draft kept. Your profile hasn’t changed.'); setEditing(false); mutation.reset() }} />}
   </div>
 }

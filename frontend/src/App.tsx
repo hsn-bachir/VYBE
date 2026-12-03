@@ -17,6 +17,8 @@ const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/Mo
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
 const NearbyCinemasPage = lazy(() => import('./features/places/NearbyCinemasPage'))
+const FollowingActivityPage = lazy(() => import('./features/activity/pages/FollowingActivityPage'))
+const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
 const LibraryOverviewPage = lazy(() => import('./features/library/pages/LibraryOverviewPage'))
 const FirebaseVerificationActionPage = lazy(() => import('./features/auth/pages/FirebaseVerificationActionPage').then(module => ({ default: module.FirebaseVerificationActionPage })))
 const FirebaseEmailActionPage = lazy(() => import('./features/auth/pages/FirebaseEmailActionPage').then(module => ({ default: module.FirebaseEmailActionPage })))
@@ -27,7 +29,9 @@ const InvitationAcceptancePage = lazy(() => import('./features/auth/pages/Invita
 const PasswordResetPage = lazy(() => import('./features/auth/pages/PasswordResetPage').then(module => ({ default: module.PasswordResetPage })))
 const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'))
 const PublicProfilePage = lazy(() => import('./features/profile/pages/PublicProfilePage'))
+const FollowListPage = lazy(() => import('./features/follows/pages/FollowListPage'))
 const PublicCollectionPage = lazy(() => import('./features/collections/pages/PublicCollectionPage'))
+const PublicCollectionsDiscoveryPage = lazy(() => import('./features/collections/pages/PublicCollectionsDiscoveryPage'))
 const AdminPage = lazy(() => import('./features/admin/pages/AdminPage'))
 const AdminMovieInsightsPage = lazy(() => import('./features/admin/pages/AdminMovieInsightsPage'))
 const AdminMoviesPage = lazy(() => import('./features/admin/pages/AdminMoviesPage'))
@@ -50,6 +54,9 @@ export default function App() {
       <Route index element={<PopularMoviesPage />} />
       <Route path="/discover" element={<DiscoverPage />} />
       <Route path="/users/:id" element={<Suspense fallback={<VybeLoader label="Opening public profile…" />}><PublicProfilePage /></Suspense>} />
+      <Route path="/users/:id/followers" element={<Suspense fallback={<VybeLoader label="Opening followers…" />}><FollowListPage /></Suspense>} />
+      <Route path="/users/:id/following" element={<Suspense fallback={<VybeLoader label="Opening following…" />}><FollowListPage /></Suspense>} />
+      <Route path="/collections" element={<Suspense fallback={<VybeLoader label="Discovering collections…" />}><PublicCollectionsDiscoveryPage /></Suspense>} />
       <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>
@@ -57,6 +64,8 @@ export default function App() {
         <Route path="/movie-nights" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense>} />
         <Route path="/movie-nights/new" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><CreateMovieNightPage /></Suspense>} />
         <Route path="/movie-nights/:nightId" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightDetailPage /></Suspense>} />
+        <Route path="/notifications" element={<Suspense fallback={<VybeLoader label="Opening notifications…" />}><NotificationsPage /></Suspense>} />
+        <Route path="/activity" element={<Suspense fallback={<VybeLoader label="Opening following activity…" />}><FollowingActivityPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
         <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
         <Route element={<RequireAdmin />}>

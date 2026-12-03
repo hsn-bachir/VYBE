@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class RatingService
 {
-    public function __construct(private LibraryMetadata $metadata) {}
+    public function __construct(private LibraryMetadata $metadata, private ActivityService $activities) {}
 
     public function own(User $user, int $id): ?MovieRating
     {
@@ -24,19 +24,29 @@ class RatingService
         // No HTTP inside the transaction. Unique key + atomic upsert serialize competing writes.
         // The last database writer wins; created_at is preserved, updated_at may advance on repeats.
         return DB::transaction(function () use ($user, $id, $rating): MovieRating {
-            AccountAccess::lock($user, true);
+            $current = AccountAccess::lock($user, true);
+            $previous = $user->movieRatings()->where('tmdb_id', $id)->lockForUpdate()->first();
             MovieRating::query()->upsert([['user_id' => $user->getKey(), 'tmdb_id' => $id, 'rating' => $rating]],
                 ['user_id', 'tmdb_id'], ['rating', 'updated_at']);
 
-            return $user->movieRatings()->where('tmdb_id', $id)->firstOrFail();
+            $result = $user->movieRatings()->where('tmdb_id', $id)->firstOrFail();
+            if (! $previous || $previous->rating !== $rating) {
+                $this->activities->replace($current, $result);
+            }
+
+            return $result;
         }, 3);
     }
 
     public function remove(User $user, int $id): void
     {
         DB::transaction(function () use ($user, $id): void {
-            AccountAccess::lock($user, true);
-            $user->movieRatings()->where('tmdb_id', $id)->delete();
+            $current = AccountAccess::lock($user, true);
+            $rating = $user->movieRatings()->where('tmdb_id', $id)->lockForUpdate()->first();
+            if ($rating) {
+                $this->activities->remove($current, $rating);
+                $rating->delete();
+            }
         }, 3);
     }
 

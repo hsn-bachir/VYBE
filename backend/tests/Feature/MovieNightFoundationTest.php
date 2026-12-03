@@ -386,6 +386,7 @@ class MovieNightFoundationTest extends TestCase
     public function test_migration_round_trip_preserves_existing_users(): void
     {
         $user = User::factory()->create();
+        (require database_path('migrations/2026_12_02_000001_add_movie_night_sources_to_social_notifications.php'))->down();
         $migration = require database_path('migrations/2026_11_23_000001_create_movie_night_tables.php');
         $migration->down();
         $this->assertFalse(Schema::hasTable('movie_nights'));

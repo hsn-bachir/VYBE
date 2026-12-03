@@ -4,6 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authKey } from '../../auth/hooks/useAuth'
 import { accessKey } from '../../auth/hooks/useAccess'
 import type { User } from '../../auth/types/auth.types'
+import { followIdentityFilter, refreshFollowEligibility } from '../../follows/hooks/useFollows'
+import { refreshActivity } from '../../activity/hooks/activityCache'
+import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCache'
+import { refreshPublicCreator } from '../../collections/hooks/usePublicCollections'
+import { publicProfileKey } from '../../profile/hooks/profileKeys'
+import { refreshPeople } from '../../follows/hooks/peopleCache'
+import { refreshNotifications } from '../../notifications/hooks/notificationCache'
 import { adminIdentityMethods, adminUser, adminUsers, changeAdminUser, changeAdminPassword, createAdminUser, resendAdminInvitation, sendAdminPasswordReset, type PasswordChange, type UserChange, type UserFilters } from '../api/adminUsersApi'
 
 export const adminKeys = {
@@ -47,8 +54,30 @@ export function useAdminUserChange(owner: number) {
   const client = useQueryClient()
   const current = () => client.getQueryData<User | null>(authKey)?.id === owner
   const result = useMutation({ retry: false, mutationFn: (change: UserChange) => changeAdminUser(change, current),
-    onSuccess: async (user) => {
+    onSuccess: async (user, change) => {
       if (!current()) return
+      if (!await refreshActivity(client, current, user.id)) return
+      if (!await refreshPublicReviews(client, current, user.id)) return
+      const eligibility = change.kind === 'status' || change.kind === 'edit' && change.values.email !== undefined
+      if (eligibility || change.kind === 'edit' && change.values.username !== undefined) {
+        if (!await refreshNotifications(client, current, user.id, eligibility)) return
+      }
+      if (eligibility || change.kind === 'edit' && change.values.username !== undefined) {
+        if (!await refreshPeople(client, current)) return
+        if (!await refreshPublicCreator(client, user.id, current, eligibility)) return
+        const identity = { queryKey: publicProfileKey(user.id), exact: true }
+        await client.cancelQueries(identity)
+        if (!current()) return
+        client.removeQueries({ ...identity, type: 'inactive' })
+        void client.resetQueries({ ...identity, type: 'active' })
+      }
+      if (change.kind === 'status' || change.kind === 'edit' && change.values.email !== undefined) {
+        if (!await refreshFollowEligibility(client, current)) return
+      } else if (change.kind === 'edit' && change.values.username !== undefined) {
+        await client.cancelQueries(followIdentityFilter(user.id))
+        if (!current()) return
+        void client.invalidateQueries(followIdentityFilter(user.id))
+      }
       client.setQueryData(adminKeys.user(owner, user.id), user)
       void client.invalidateQueries({ queryKey: adminKeys.root(owner) })
       if (!current()) return

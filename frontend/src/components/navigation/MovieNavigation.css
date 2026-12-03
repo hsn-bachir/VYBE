@@ -1,7 +1,8 @@
 /* Make room for the full personal navigation without squeezing account controls. */
 @media (max-width: 1199px) {
   .app-header.has-personal-navigation { flex-wrap: wrap; }
-  .app-header.has-personal-navigation .discovery-nav { order: 3; width: 100%; margin: 0; justify-content: flex-start; gap: clamp(.75rem, 3vw, 2rem); align-self: auto; }
+  .app-header.has-personal-navigation .discovery-nav { order: 3; width: 100%; margin: 0; justify-content: flex-start; gap: clamp(.75rem, 3vw, 2rem); align-self: auto; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .app-header.has-personal-navigation .discovery-nav a { flex: 0 0 auto; white-space: nowrap; }
 }
 @media (max-width: 599px) {
   .app-header.has-personal-navigation .discovery-nav a { font-size: .75rem; white-space: nowrap; }
