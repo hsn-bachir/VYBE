@@ -62,7 +62,7 @@ class DiscussionRoomService
     }
 
     /** @return array{messages: list<DiscussionMessage>, meta: array<string, int|bool|null>} */
-    public function history(User $actor, int $roomId, ?int $beforeId, ?int $afterId, int $limit): array
+    public function history(User $actor, int $roomId, ?int $beforeId, ?int $afterId, int $limit, array $ids = []): array
     {
         [$room] = $this->access($actor, $roomId);
         $moderator = $actor->canWriteCommunity() && $actor->canModerate();
@@ -70,6 +70,11 @@ class DiscussionRoomService
             ->with('author:id,username,avatar_url');
         if (! $moderator) {
             $query->where('visibility', DiscussionMessage::VISIBILITY_VISIBLE);
+        }
+        if ($ids !== []) {
+            $rows = $query->whereIn('id', $ids)->orderBy('id')->get();
+
+            return ['messages' => $rows->all(), 'meta' => ['has_more' => false, 'next_before_id' => null, 'latest_id' => null]];
         }
 
         if ($afterId !== null) {

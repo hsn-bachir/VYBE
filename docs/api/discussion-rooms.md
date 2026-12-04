@@ -1,6 +1,6 @@
 # M6.5 real-time movie discussion rooms contract
 
-**Status:** Durable Core, Reverb security infrastructure and the React/Echo client merged into `dev` in PR #44. Authenticated local live acceptance and production operations are still release gates.
+**Status:** Durable Core, Reverb security infrastructure and the React/Echo client merged into `dev` in PR #44. M8.4 verified authenticated local Reverb with two isolated browser contexts. Production operations remain a release gate. [M8.4 evidence](../development/m8-4-acceptance.md)
 **Requirement:** PDF item 7 / roadmap M6.5.
 **Approved direction:** Laravel Reverb + Laravel Echo, authenticated presence channels, PostgreSQL persistence in Core, and one canonical room per TMDB movie.
 **Approval gates:** policies marked **Team approval required** and the instructor questions at the end must be resolved before release.
@@ -113,6 +113,7 @@ All routes are under `/api/v1`, use `Cache-Control: no-store, private`, and retu
 | `POST /movies/{tmdb_id}/discussion-room/join` | Validate/create the canonical room and activate membership | `200` existing or `201` created membership with room DTO |
 | `GET /discussion-rooms/{room}` | Room, current membership and connection metadata | `200` |
 | `GET /discussion-rooms/{room}/messages?before_id=&after_id=&limit=` | Initial, older or reconnect history | `200`; default 30, maximum 50 |
+| `GET /discussion-rooms/{room}/messages?ids[]=42&ids[]=43` | Recheck already loaded messages after reconnect | `200` with current room and visibility checks, maximum 50 distinct IDs |
 | `POST /discussion-rooms/{room}/messages` | Persist an idempotent message | `201` or replay `200` |
 | `DELETE /discussion-rooms/{room}/membership` | Voluntarily leave; does not erase messages | `204` |
 | `PUT /admin/discussion/messages/{message}/visibility` | Hide/restore with required reason | `200` |
@@ -193,7 +194,7 @@ The delivery worker holds the global delivery row and room row locks through the
 1. The SPA submits REST with a newly generated nonce and adds one optimistic item keyed by that nonce.
 2. The REST response replaces the optimistic item with its database ID.
 3. A broadcast carrying the same ID/nonce is merged, not appended.
-4. On subscription recovery the client checks room access and requests the latest history page when it has no confirmed message ID. With a confirmed ID it fetches ascending `after_id` pages in batches of at most 50, up to 20 pages per recovery operation. It discards requests that complete after access is lost.
+4. On presence subscription recovery the client checks room access and rechecks up to 250 previously loaded message IDs in batches of 50. The ID lookup accepts IDs alone. Ordinary members receive only visible messages in that room. The client redacts a previously loaded ID missing from the response and restores its body if the server returns it after a later restore. The client then requests the latest history page when it has no confirmed ID or fetches up to 20 ascending `after_id` pages of at most 50 messages. It discards requests that complete after access is lost.
 5. Deduplication is by server ID first and `(author.id, client_nonce)` second. Sorting is by server ID; optimistic rows remain after confirmed rows until reconciled.
 6. Reverb outage shows `reconnecting`/`updates delayed` but does not claim a persisted REST write failed. REST failure leaves the draft available for an explicit retry with the same nonce.
 7. Logout, account loss, route change and component unmount leave the presence channel, cancel room queries and remove owner-scoped private cache entries.

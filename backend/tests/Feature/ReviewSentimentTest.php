@@ -8,6 +8,7 @@ use App\Models\ReviewSentiment;
 use App\Models\User;
 use App\Services\AzureReviewSentiment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -138,6 +139,26 @@ class ReviewSentimentTest extends TestCase
             'data' => ['counts' => null, 'coverage' => ['eligible' => 1, 'analyzed' => 0]],
         ]);
         $this->actingAs($user, 'web')->getJson('/api/v1/me/reviews/550/sentiment')->assertJsonPath('data.status', 'awaiting_consent');
+    }
+
+    public function test_owner_can_withdraw_without_deleting_review_or_leaving_a_valid_queue_attempt(): void
+    {
+        Queue::fake();
+        $owner = User::factory()->create();
+        $review = $this->review($owner);
+        $consent = '/api/v1/me/reviews/550/sentiment-consent';
+        $this->actingAs($owner, 'web')->postJson($consent, $this->consentPayload($review))->assertOk();
+        $row = ReviewSentiment::query()->sole();
+        Auth::forgetGuards();
+        $this->actingAs(User::factory()->create(), 'web')->deleteJson($consent)->assertNotFound();
+        $this->assertDatabaseCount('review_sentiments', 1);
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web')->deleteJson($consent)->assertJsonPath('data.status', 'awaiting_consent');
+        $this->deleteJson($consent)->assertOk();
+        (new AnalyzeReviewSentiment($review->id, $row->body_sha256, $row->request_id, 'en'))->handle(app(AzureReviewSentiment::class));
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('review_sentiments', 0);
+        $this->assertDatabaseHas('reviews', ['id' => $review->id, 'visibility' => 'visible']);
     }
 
     public function test_provider_rejection_is_unsupported_and_exhausted_failure_is_separate(): void

@@ -40,6 +40,7 @@ class DiscussionRoomController extends Controller
             $request->filled('before_id') ? (int) $request->validated('before_id') : null,
             $request->filled('after_id') ? (int) $request->validated('after_id') : null,
             (int) $request->validated('limit', 30),
+            $request->validated('ids', []),
         );
 
         return DiscussionMessageResource::collection($result['messages'])->additional(['meta' => $result['meta']]);

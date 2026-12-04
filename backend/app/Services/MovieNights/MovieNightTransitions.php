@@ -41,6 +41,8 @@ class MovieNightTransitions
             }
             if ($response === MovieNightRsvp::Declined) {
                 $night->votes()->where('voting_user_id', $actor->id)->delete();
+                DB::table('movie_night_match_consents')->where('movie_night_id', $night->id)
+                    ->where('user_id', $actor->id)->delete();
             }
 
             return $invitation->refresh()->load('invitedUser:id,username,avatar_url');

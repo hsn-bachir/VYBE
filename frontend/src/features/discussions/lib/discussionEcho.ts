@@ -39,7 +39,7 @@ async function echoClient(): Promise<EchoInstance> {
     const secure = value('scheme').toLowerCase() === 'https'
     return new Echo({
       broadcaster: 'reverb',
-      client: Pusher,
+      Pusher,
       key: value('key'),
       wsHost: value('host'),
       wsPort: port(secure ? 443 : 8080),
@@ -81,14 +81,18 @@ export async function subscribeToDiscussion(channelName: string, handlers: Discu
   let members = 0
   const connection = echo.connector.pusher.connection
   const stateHandler = ({ previous, current }: { previous: string; current: string }) => {
-    handlers.onState(connectionState(previous, current))
-    if (current === 'connected') handlers.onConnected()
+    handlers.onState(current === 'connected' ? 'connecting' : connectionState(previous, current))
   }
   connection.bind('state_change', stateHandler)
-  handlers.onState(connectionState('', connection.state))
+  handlers.onState(connection.state === 'connected' ? 'connecting' : connectionState('', connection.state))
 
   const channel = echo.join(channelName)
-    .here((users: unknown[]) => { members = users.length; handlers.onPresence(members) })
+    .here((users: unknown[]) => {
+      members = users.length
+      handlers.onPresence(members)
+      handlers.onState('live')
+      handlers.onConnected()
+    })
     .joining(() => { members += 1; handlers.onPresence(members) })
     .leaving(() => { members = Math.max(0, members - 1); handlers.onPresence(members) })
     .listen('.discussion.message.created', handlers.onMessage)

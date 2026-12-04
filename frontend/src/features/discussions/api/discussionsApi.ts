@@ -25,10 +25,11 @@ export async function discussionHistory(roomId: number, options: {
   beforeId?: number
   afterId?: number
   limit?: number
+  ids?: number[]
   signal?: AbortSignal
 } = {}): Promise<DiscussionHistory> {
   return (await api.get<DiscussionHistory>(`/api/v1/discussion-rooms/${roomId}/messages`, {
-    params: {
+    params: options.ids ? { ids: options.ids } : {
       before_id: options.beforeId,
       after_id: options.afterId,
       limit: options.limit ?? 30,

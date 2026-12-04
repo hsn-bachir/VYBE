@@ -99,4 +99,15 @@ class ReviewSentimentController extends Controller
 
         return response()->json(['data' => ['status' => $status]])->header('Cache-Control', 'no-store, private');
     }
+
+    public function withdraw(Request $request, string $tmdb_id): JsonResponse
+    {
+        $movie = $this->movie($tmdb_id);
+        DB::transaction(function () use ($request, $movie): void {
+            $review = Review::query()->where('user_id', $request->user()->id)->where('tmdb_id', $movie)->lockForUpdate()->firstOrFail();
+            ReviewSentiment::query()->where('review_id', $review->id)->delete();
+        });
+
+        return response()->json(['data' => ['status' => 'awaiting_consent']])->header('Cache-Control', 'no-store, private');
+    }
 }

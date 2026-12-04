@@ -179,6 +179,24 @@ describe('mounted discussion lifecycle', () => {
     await act(async () => view.root.unmount())
   })
 
+  it('redacts a previously loaded message hidden while offline and recovers it after an offline restore', async () => {
+    let visible = true
+    apiMocks.history.mockImplementation((_roomId: number, options: { ids?: number[]; afterId?: number }) =>
+      Promise.resolve(history(options.afterId || !visible ? [] : [message(1, 'Previously loaded')])) )
+    const view = await mounted(<Harness onAccessLost={() => {}} />)
+    await eventually(() => expect(view.container.textContent).toContain('Previously loaded'))
+    visible = false
+    await act(async () => { echoMocks.handlers!.onConnected() })
+    await eventually(() => expect(view.container.textContent).toContain('hidden'))
+    expect(view.container.textContent).not.toContain('Previously loaded')
+    expect(latest?.messages[0]).not.toHaveProperty('body')
+    visible = true
+    await act(async () => { echoMocks.handlers!.onConnected() })
+    await eventually(() => expect(view.container.textContent).toContain('Previously loaded'))
+    expect(apiMocks.history).toHaveBeenCalledWith(2, { ids: [1] })
+    await act(async () => view.root.unmount())
+  })
+
   it('applies body-free hide events, refetches restores, and refreshes close/reopen state', async () => {
     const view = await mounted(<Harness onAccessLost={() => {}} />)
     await eventually(() => expect(view.container.textContent).toContain('Private saved message'))

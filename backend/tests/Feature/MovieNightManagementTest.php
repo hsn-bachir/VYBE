@@ -456,8 +456,14 @@ class MovieNightManagementTest extends TestCase
     public function test_all_backend_movie_night_endpoints_are_registered(): void
     {
         $routes = collect(Route::getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/me/movie-nights'));
-        $this->assertCount(16, $routes);
-        $this->assertSame(['cancel', 'destroy', 'eligible', 'finalize', 'index', 'index', 'index', 'index', 'received', 'respond', 'show', 'store', 'store', 'store', 'store', 'update'], $routes->map(fn ($route) => $route->getActionMethod())->sort()->values()->all());
+        $this->assertCount(19, $routes);
+        $this->assertSame(['cancel', 'consent', 'destroy', 'eligible', 'finalize', 'index', 'index', 'index', 'index', 'index',
+            'received', 'respond', 'show', 'store', 'store', 'store', 'store', 'update', 'updateConsent'],
+            $routes->map(fn ($route) => $route->getActionMethod())->sort()->values()->all());
+        $paths = $routes->map(fn ($route) => $route->methods()[0].' '.$route->uri())->all();
+        $this->assertContains('GET api/v1/me/movie-nights/{night}/recommendations', $paths);
+        $this->assertContains('GET api/v1/me/movie-nights/{night}/match-consent', $paths);
+        $this->assertContains('PUT api/v1/me/movie-nights/{night}/match-consent', $paths);
     }
 
     public function test_postgres_http_round_trip_in_beirut_session_and_failed_writes_rollback(): void

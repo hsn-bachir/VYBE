@@ -126,6 +126,10 @@
 @media (max-width: 599px) { .night-future-sections { grid-template-columns: minmax(0, 1fr); } .night-person { gap: .5rem; } }
 /* Shared shortlist: poster-first cards with private, server-confirmed actions. */
 .night-shortlist { margin-top: 2.5rem; min-width: 0; }
+.night-match { padding: 0 clamp(1rem, 3vw, 1.75rem) 1.25rem; border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-surface); }
+.night-match-consent { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; color: var(--color-muted); font-size: .875rem; }
+.night-match-consent p { margin: 0; max-width: 58ch; }
+.night-match .movie-card { min-width: 0; }
 .night-shortlist .night-toolbar h2 { font-size: 1.6rem; }
 .night-shortlist .eyebrow { color: var(--color-info); margin-bottom: .5rem; }
 .night-voting { border: 1px solid var(--color-border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; background: var(--color-surface); }
