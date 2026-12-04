@@ -7,7 +7,7 @@ import { useAccess } from '../../auth/hooks/useAccess'
 import { requestReviewAnalysis, type ReviewLanguage } from '../api/sentimentApi'
 import '../reviews.css'
 
-type ToneSummary = { counts: Record<'positive' | 'neutral' | 'negative' | 'uncertain' | 'unavailable', number>; coverage: { eligible: number; analyzed: number } }
+type ToneSummary = { counts: Record<'positive' | 'neutral' | 'negative' | 'uncertain' | 'unavailable', number> | null; coverage: { eligible: number; analyzed: number } }
 type OwnTone = { has_review: boolean; visible: boolean; status: string; body_fingerprint: string | null; previous_attempt_unverified: boolean }
 const languages: { code: ReviewLanguage; name: string }[] = [
   { code: 'en', name: 'English' }, { code: 'fr', name: 'French' }, { code: 'ar', name: 'Arabic' }, { code: 'es', name: 'Spanish' },
@@ -59,7 +59,7 @@ export default function CommunityToneSection({ movie }: { movie: number }) {
     <div className="section-heading"><div><p className="eyebrow">A different lens</p><h2 id="community-tone-heading">Community Tone<span className="accent-period">.</span></h2></div></div>
     <p className="reviews-intro">An optional AI reading of review text. It is not a star rating or a moderation decision.</p>
     {summary.isPending ? <p role="status">Loading community tone…</p> : summary.isError ? <div role="alert"><p>Community tone is unavailable.</p><Button type="button" onClick={() => void summary.refetch()}>Retry community tone</Button></div>
-      : summary.data && (summary.data.coverage.analyzed < 3 ? <p>Insufficient analyzed reviews to describe community tone. {summary.data.coverage.analyzed} of {summary.data.coverage.eligible} visible reviews analyzed.</p>
+      : summary.data && (!counts || summary.data.coverage.analyzed < 3 ? <p>Insufficient analyzed reviews to describe community tone. {summary.data.coverage.analyzed} of {summary.data.coverage.eligible} visible reviews analyzed.</p>
         : <div><ul aria-label="Review tone counts" className="genre-list">{(['positive', 'neutral', 'negative', 'uncertain'] as const).map(label => <li key={label}>{label}: {counts?.[label] ?? 0}</li>)}</ul><p>{summary.data.coverage.analyzed} of {summary.data.coverage.eligible} visible reviews analyzed. {counts?.unavailable ?? 0} unavailable.</p></div>)}
     {owner > 0 && access.data?.account_status === 'active' && (own.isPending ? <p role="status">Checking your review’s analysis status…</p>
       : own.isError ? <div role="alert"><p>Could not check your analysis status.</p><Button type="button" onClick={() => void own.refetch()}>Retry status</Button></div>

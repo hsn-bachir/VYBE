@@ -25,9 +25,8 @@ class ReviewSentimentController extends Controller
     public function summary(string $tmdb_id): JsonResponse
     {
         $movie = $this->movie($tmdb_id);
-        $eligible = Review::query()->where('tmdb_id', $movie)->where('visibility', 'visible')->count();
         $rows = Review::query()->where('reviews.tmdb_id', $movie)->where('reviews.visibility', 'visible')
-            ->join('review_sentiments', 'reviews.id', '=', 'review_sentiments.review_id')
+            ->leftJoin('review_sentiments', 'reviews.id', '=', 'review_sentiments.review_id')
             ->selectRaw('review_sentiments.status, review_sentiments.label, count(*) as total')
             ->groupBy('review_sentiments.status', 'review_sentiments.label')->get();
         $counts = ['positive' => 0, 'neutral' => 0, 'negative' => 0, 'uncertain' => 0, 'unavailable' => 0];
@@ -43,9 +42,11 @@ class ReviewSentimentController extends Controller
                 $counts['unavailable'] += (int) $row->total;
             }
         }
-        $counts['unavailable'] += $eligible - array_sum($counts);
 
-        return response()->json(['data' => ['counts' => $counts, 'coverage' => ['eligible' => $eligible, 'analyzed' => $analyzed]]])
+        return response()->json(['data' => [
+            'counts' => $analyzed >= 3 ? $counts : null,
+            'coverage' => ['eligible' => array_sum($counts), 'analyzed' => $analyzed],
+        ]])
             ->header('Cache-Control', 'no-store, private');
     }
 

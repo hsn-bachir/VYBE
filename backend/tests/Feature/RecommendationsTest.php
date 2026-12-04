@@ -116,6 +116,29 @@ class RecommendationsTest extends TestCase
         fwrite(STDOUT, json_encode($stages)."\n");
     }
 
+    public function test_final_candidate_check_observes_saves_during_catalog_fetch(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $other->watchlistEntries()->create(['tmdb_id' => 2]);
+        $collection = $user->collections()->create(['name' => 'New saves']);
+        Http::swap(new Factory);
+        Http::preventStrayRequests();
+        Http::fake(function ($request) use ($collection) {
+            if (isset($request['reference_ids'])) {
+                return Http::response(['data' => [], 'meta' => ['partial' => false]]);
+            }
+            $collection->movies()->create(['tmdb_id' => 1]);
+
+            return Http::response(['data' => [$this->feature(1), $this->feature(2)], 'meta' => ['partial' => false]]);
+        });
+
+        $this->actingAs($user)->getJson('/api/v1/me/recommendations')->assertOk()
+            ->assertJsonCount(1, 'data.sections.0.movies')
+            ->assertJsonPath('data.sections.0.movies.0.tmdb_id', 2);
+        Http::assertSentCount(2);
+    }
+
     public function test_provider_failure_is_bounded_and_safe(): void
     {
         Http::swap(new Factory);

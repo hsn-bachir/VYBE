@@ -14,11 +14,11 @@ All paths are under Core `/api/v1`, and all responses are `Cache-Control: no-sto
 
 | Endpoint | Access | Response |
 | --- | --- | --- |
-| `GET /movies/{tmdb_id}/sentiment` | Public, community-read throttle | `data.counts`: positive, neutral, negative, uncertain, unavailable; `data.coverage`: eligible and analyzed visible review counts. No review text or authors. |
+| `GET /movies/{tmdb_id}/sentiment` | Public, community-read throttle | `data.counts` is null below three analyzed visible reviews. At three or more it includes positive, neutral, negative, uncertain and unavailable. `data.coverage` gives eligible and analyzed visible review totals. |
 | `GET /me/reviews/{tmdb_id}/sentiment` | Sanctum, verified account, library-read throttle | `data`: has_review, visible, `body_fingerprint` (owner only), `previous_attempt_unverified`, and status (`awaiting_consent`, `pending`, `analyzing`, `analyzed`, `mixed`, `low_confidence`, `unsupported`, `failed`). |
 | `POST /me/reviews/{tmdb_id}/sentiment-consent` | Sanctum, CSRF, verified active account, 10/hour/user and 20/hour/IP throttles | Body: `{"consent":true,"acknowledgement":"send-my-current-review-to-azure","body_fingerprint":"<64 hex characters>","language":"en"}`. Language allowlist: `en`, `fr`, `ar`, `es`. Returns current status. 404 for no owned review, 409 for hidden or changed review, 422 for invalid consent. |
 
-`eligible` means currently visible reviews. `analyzed` includes classified and uncertain reviews. `unavailable` includes visible reviews without consent, pending, failed and unsupported. The UI withholds a community breakdown until at least three analyses exist. The API returns exact counts to support transparency; future public privacy policy may require suppressing small groups.
+`eligible` means currently visible reviews. `analyzed` counts classified and uncertain reviews together, so below the threshold it provides progress without revealing categories. The aggregate uses a single database snapshot. `unavailable` includes visible reviews without consent, pending, failed and unsupported. The client renders a breakdown only when the server releases counts and coverage meets the threshold.
 
 ## Azure, configuration and operations
 

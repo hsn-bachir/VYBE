@@ -1,6 +1,6 @@
 # M6.5 real-time movie discussion rooms contract
 
-**Status:** Durable Core, Reverb security infrastructure and the React/Echo client are implemented on `feature/m6-external-integrations`. Authenticated local live acceptance and production operations are still release gates.
+**Status:** Durable Core, Reverb security infrastructure and the React/Echo client merged into `dev` in PR #44. Authenticated local live acceptance and production operations are still release gates.
 **Requirement:** PDF item 7 / roadmap M6.5.
 **Approved direction:** Laravel Reverb + Laravel Echo, authenticated presence channels, PostgreSQL persistence in Core, and one canonical room per TMDB movie.
 **Approval gates:** policies marked **Team approval required** and the instructor questions at the end must be resolved before release.
@@ -193,7 +193,7 @@ The delivery worker holds the global delivery row and room row locks through the
 1. The SPA submits REST with a newly generated nonce and adds one optimistic item keyed by that nonce.
 2. The REST response replaces the optimistic item with its database ID.
 3. A broadcast carrying the same ID/nonce is merged, not appended.
-4. The client keeps `latest_id` for the mounted room. On subscription recovery it requests `after_id=latest_id`, merges ascending rows and repeats while `has_more` is true.
+4. On subscription recovery the client checks room access and requests the latest history page when it has no confirmed message ID. With a confirmed ID it fetches ascending `after_id` pages in batches of at most 50, up to 20 pages per recovery operation. It discards requests that complete after access is lost.
 5. Deduplication is by server ID first and `(author.id, client_nonce)` second. Sorting is by server ID; optimistic rows remain after confirmed rows until reconciled.
 6. Reverb outage shows `reconnecting`/`updates delayed` but does not claim a persisted REST write failed. REST failure leaves the draft available for an explicit retry with the same nonce.
 7. Logout, account loss, route change and component unmount leave the presence channel, cancel room queries and remove owner-scoped private cache entries.

@@ -7,7 +7,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Predis\PredisException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -23,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (PredisException $error): void {
+            Log::error('Catalog Redis operation failed.', ['exception' => $error::class]);
+        })->stop();
+        $exceptions->render(function (PredisException $error) {
+            return response()->json(['message' => 'Movie service unavailable', 'code' => 'REDIS_UNAVAILABLE'], 503);
+        });
         $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $e) => $request->is('api/*') || $request->expectsJson());
         $exceptions->dontReport([MovieNotFound::class, UpstreamUnavailable::class]);
         $exceptions->render(function (MovieNotFound $e) {
