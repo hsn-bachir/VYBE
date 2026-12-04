@@ -79,6 +79,17 @@ class DiscussionBroadcastingTest extends TestCase
         app()->instance('db.transactions', $manager);
     }
 
+    public function test_presence_auth_accepts_cors_preflight_only_from_the_spa_origin(): void
+    {
+        config(['cors.allowed_origins' => ['http://localhost:5173']]);
+        $headers = ['Access-Control-Request-Method' => 'POST', 'Access-Control-Request-Headers' => 'Content-Type, X-XSRF-TOKEN'];
+        $this->options('/broadcasting/auth', [], $headers + ['Origin' => 'http://localhost:5173'])
+            ->assertNoContent()->assertHeader('Access-Control-Allow-Origin', 'http://localhost:5173')
+            ->assertHeader('Access-Control-Allow-Credentials', 'true');
+        $untrusted = $this->options('/broadcasting/auth', [], $headers + ['Origin' => 'https://other.example.test']);
+        $this->assertNotSame('https://other.example.test', $untrusted->headers->get('Access-Control-Allow-Origin'));
+    }
+
     public function test_presence_channel_route_is_registered_and_authorizes_only_safe_current_members(): void
     {
         [$member, $room, $membership] = $this->member();

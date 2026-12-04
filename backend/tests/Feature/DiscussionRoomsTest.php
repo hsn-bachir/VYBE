@@ -108,6 +108,27 @@ class DiscussionRoomsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_reconnect_lookup_rechecks_visibility_and_room_access(): void
+    {
+        $user = User::factory()->create();
+        [$room] = $this->room($user);
+        $changed = $this->message($room, $user, 'Visibility changed while offline');
+        $visible = $this->message($room, $user, 'Still visible');
+        $other = DiscussionRoom::query()->create(['tmdb_id' => 550, 'created_by' => $user->id]);
+        $outside = $this->message($other, $user, 'Different room');
+        $history = "/api/v1/discussion-rooms/{$room->id}/messages";
+        $ids = "?ids[]={$changed->id}&ids[]={$visible->id}&ids[]={$outside->id}";
+
+        $changed->update(['visibility' => 'hidden', 'hidden_at' => now()]);
+        $this->getJson($history.$ids)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $visible->id);
+        $changed->update(['visibility' => 'visible', 'hidden_at' => null]);
+        $this->getJson($history.$ids)->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $changed->id);
+        $this->getJson($history.$ids.'&after_id=1')->assertUnprocessable();
+        $this->getJson($history.'?'.http_build_query(['ids' => range(1, 51)]))->assertUnprocessable();
+        $this->signIn(User::factory()->create());
+        $this->getJson($history.$ids)->assertNotFound();
+    }
+
     public function test_restricted_member_can_resolve_an_existing_room_without_joining_or_rejoining(): void
     {
         $member = User::factory()->create();

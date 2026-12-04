@@ -26,6 +26,8 @@ class DiscussionHistoryRequest extends FormRequest
             'before_id' => $cursor,
             'after_id' => $cursor,
             'limit' => ['sometimes', 'required', 'integer', 'between:1,50'],
+            'ids' => ['sometimes', 'required', 'array', 'list', 'max:50', 'prohibits:before_id,after_id,limit'],
+            'ids.*' => ['required', 'integer', 'distinct', 'between:1,2147483647'],
         ];
     }
 
@@ -35,7 +37,7 @@ class DiscussionHistoryRequest extends FormRequest
             if ($this->filled('before_id') && $this->filled('after_id')) {
                 $validator->errors()->add('after_id', 'The after_id field cannot be used with before_id.');
             }
-            foreach (array_diff(array_keys($this->query->all()), ['before_id', 'after_id', 'limit']) as $field) {
+            foreach (array_diff(array_keys($this->query->all()), ['before_id', 'after_id', 'limit', 'ids']) as $field) {
                 $validator->errors()->add($field, 'This query field is not allowed.');
             }
         }];

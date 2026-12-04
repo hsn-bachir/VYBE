@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\FirebaseRegistrationController;
 use App\Http\Controllers\Api\V1\FirebaseSessionController;
 use App\Http\Controllers\Api\V1\FirebaseSocialController;
 use App\Http\Controllers\Api\V1\FollowController;
+use App\Http\Controllers\Api\V1\GroupMovieMatchController;
 use App\Http\Controllers\Api\V1\InvitationAcceptanceController;
 use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\ModerationController;
@@ -143,6 +144,9 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
             Route::get('{night}/invitations', [MovieNightInvitationController::class, 'index'])->middleware('throttle:library-read');
             Route::get('{night}/votes', [MovieNightVotingController::class, 'index'])->middleware('throttle:library-read');
             Route::get('{night}/movies', [MovieNightShortlistController::class, 'index'])->middleware('throttle:library-read');
+            Route::get('{night}/recommendations', [GroupMovieMatchController::class, 'index'])->middleware('throttle:group-movie-match');
+            Route::get('{night}/match-consent', [GroupMovieMatchController::class, 'consent'])->middleware('throttle:library-read');
+            Route::put('{night}/match-consent', [GroupMovieMatchController::class, 'updateConsent'])->middleware('throttle:library-write');
             Route::get('{night}', [MovieNightController::class, 'show'])->middleware('throttle:library-read');
             Route::middleware([EnsureActiveAccount::class, 'throttle:library-write'])->group(function (): void {
                 Route::post('', [MovieNightController::class, 'store']);
@@ -191,6 +195,8 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('reviews/{tmdb_id}/sentiment', [ReviewSentimentController::class, 'own'])->middleware('throttle:library-read');
         Route::post('reviews/{tmdb_id}/sentiment-consent', [ReviewSentimentController::class, 'consent'])
             ->middleware(['throttle:sentiment-consent', EnsureActiveAccount::class]);
+        Route::delete('reviews/{tmdb_id}/sentiment-consent', [ReviewSentimentController::class, 'withdraw'])
+            ->middleware('throttle:library-write');
         Route::get('profile', [ProfileController::class, 'show'])->middleware('throttle:library-read');
         Route::patch('profile', [ProfileController::class, 'update'])->middleware('throttle:library-write');
         Route::post('profile/avatar', [ProfileController::class, 'upload'])->middleware(['throttle:library-write', 'throttle:avatar-upload']);

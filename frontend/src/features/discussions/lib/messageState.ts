@@ -29,7 +29,7 @@ export function mergeDiscussionMessages(current: ClientDiscussionMessage[], inco
   }
 
   for (const message of incoming) {
-    confirmed.set(message.id, { ...confirmed.get(message.id), ...message, send_state: undefined })
+    confirmed.set(message.id, message)
     const key = nonceKey(message)
     if (key) optimistic.delete(key)
   }
@@ -68,4 +68,15 @@ export function hideDiscussionMessage(current: ClientDiscussionMessage[], messag
 export function latestConfirmedMessageId(messages: ClientDiscussionMessage[]): number | null {
   const ids = messages.flatMap(message => typeof message.id === 'number' ? [message.id] : [])
   return ids.length ? Math.max(...ids) : null
+}
+
+export function reconcileDiscussionVisibility(
+  current: ClientDiscussionMessage[], ids: number[], authorized: DiscussionMessage[],
+): ClientDiscussionMessage[] {
+  const found = new Set(authorized.map(message => message.id))
+  const checked = new Set(ids)
+  const redacted = current.map(message => typeof message.id === 'number' && checked.has(message.id) && !found.has(message.id)
+    ? { id: message.id, room_id: message.room_id, visibility: 'hidden' as const, created_at: message.created_at }
+    : message)
+  return mergeDiscussionMessages(redacted, authorized)
 }

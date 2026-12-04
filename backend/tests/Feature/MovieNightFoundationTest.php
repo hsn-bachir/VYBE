@@ -386,6 +386,8 @@ class MovieNightFoundationTest extends TestCase
     public function test_migration_round_trip_preserves_existing_users(): void
     {
         $user = User::factory()->create();
+        $match = require database_path('migrations/2026_12_04_000002_add_movie_night_group_match.php');
+        $match->down();
         (require database_path('migrations/2026_12_02_000001_add_movie_night_sources_to_social_notifications.php'))->down();
         $migration = require database_path('migrations/2026_11_23_000001_create_movie_night_tables.php');
         $migration->down();
@@ -397,6 +399,10 @@ class MovieNightFoundationTest extends TestCase
         }
         $night = $this->night($user);
         $this->vote($night, $this->movie($night), $user);
+        $this->assertDatabaseCount('movie_night_votes', 1);
+        $match->up();
+        $this->assertDatabaseCount('movie_night_match_consents', 0);
+        $this->assertNull($night->fresh()->match_release);
         $this->assertDatabaseCount('movie_night_votes', 1);
     }
 

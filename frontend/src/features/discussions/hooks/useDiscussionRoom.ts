@@ -16,6 +16,7 @@ import {
   markOptimisticFailed,
   mergeDiscussionMessages,
   optimisticMessage,
+  reconcileDiscussionVisibility,
   removeOptimistic,
   upsertOptimistic,
 } from '../lib/messageState'
@@ -41,6 +42,8 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
   const [failedAttempt, setFailedAttempt] = useState<SendAttempt | null>(null)
   const [liveMessage, setLiveMessage] = useState<ClientDiscussionMessage | null>(null)
   const accessLostRef = useRef(false)
+  const visibilityVersion = useRef(new Map<number, number>())
+  const catchingUp = useRef(false)
 
   const roomQuery = useQuery({
     queryKey: discussionKeys.room(owner.id, tmdbId),
@@ -98,13 +101,34 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
   useEffect(() => { messagesRef.current = messages }, [messages])
   useEffect(() => { if (!accessLostRef.current && roomQuery.data) setRoomOverride(roomQuery.data) }, [roomQuery.data])
 
+  const recheckMessages = useCallback(async (ids: number[]) => {
+    if (!roomId || !ids.length || accessLostRef.current) return
+    const versions = new Map(ids.map(id => [id, visibilityVersion.current.get(id)]))
+    const page = await discussionHistory(roomId, { ids })
+    if (accessLostRef.current) return
+    const currentIds = ids.filter(id => visibilityVersion.current.get(id) === versions.get(id))
+    const checked = new Set(currentIds)
+    setMessages(current => reconcileDiscussionVisibility(current, currentIds, page.data.filter(message => checked.has(message.id))))
+  }, [roomId])
+
   const catchUp = useCallback(async () => {
-    if (!roomId || accessLostRef.current) return
+    if (!roomId || accessLostRef.current || catchingUp.current) return
+    catchingUp.current = true
+    const loaded = messagesRef.current.flatMap(message => typeof message.id === 'number' ? [message.id] : [])
+    const cursorAtReconnect = latestConfirmedMessageId(messagesRef.current)
     try {
       const currentRoom = await discussionRoom(roomId)
       if (accessLostRef.current) return
       setRoomOverride(currentRoom)
-      let cursor = latestConfirmedMessageId(messagesRef.current)
+      if (loaded.length > 250) {
+        const discard = new Set(loaded.splice(0, loaded.length - 250))
+        setMessages(current => current.filter(message => typeof message.id !== 'number' || !discard.has(message.id)))
+      }
+      for (let offset = 0; offset < loaded.length; offset += 50) {
+        await recheckMessages(loaded.slice(offset, offset + 50))
+        if (accessLostRef.current) return
+      }
+      let cursor = cursorAtReconnect
       if (cursor === null) {
         await refetchHistory()
         return
@@ -119,8 +143,10 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
       }
     } catch (error) {
       if (!revokeIfAccessLost(error, true)) setConnection('unavailable')
+    } finally {
+      catchingUp.current = false
     }
-  }, [refetchHistory, revokeIfAccessLost, roomId])
+  }, [recheckMessages, refetchHistory, revokeIfAccessLost, roomId])
 
   useEffect(() => {
     if (history.error) revokeIfAccessLost(history.error, true)
@@ -158,8 +184,18 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
       },
       onHidden: event => {
         if (disposed || event.room_id !== roomId) return
-        if (event.hidden_at === null) void refetchHistory()
-        else setMessages(current => hideDiscussionMessage(current, event.message_id, event.hidden_at))
+        const id = event.message_id
+        visibilityVersion.current.set(id, (visibilityVersion.current.get(id) ?? 0) + 1)
+        if (event.hidden_at === null) {
+          if (messagesRef.current.some(message => message.id === id)) {
+            void recheckMessages([id]).catch(error => {
+              if (!revokeIfAccessLost(error, true)) setConnection('unavailable')
+            })
+          } else void refetchHistory()
+        } else {
+          setMessages(current => hideDiscussionMessage(current, id, event.hidden_at))
+          setLiveMessage(current => current?.id === id ? null : current)
+        }
       },
       onRoom: event => {
         if (disposed || event.room_id !== roomId) return
@@ -181,7 +217,7 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
     }).catch(() => { if (!disposed) setConnection('unavailable') })
 
     return () => { disposed = true; cleanup?.() }
-  }, [accessLost, catchUp, realtimeChannel, realtimeConfigured, refetchHistory, revokeIfAccessLost, roomId])
+  }, [accessLost, catchUp, realtimeChannel, realtimeConfigured, recheckMessages, refetchHistory, revokeIfAccessLost, roomId])
 
   const send = useMutation({
     mutationFn: (attempt: SendAttempt) => sendDiscussionMessage(room!.id, attempt.body, attempt.nonce),

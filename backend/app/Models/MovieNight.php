@@ -20,7 +20,7 @@ class MovieNight extends Model
     {
         return ['status' => MovieNightStatus::class, 'starts_at' => 'immutable_datetime',
             'finalized_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime',
-            'finalized_tmdb_id' => 'integer', 'notification_sequence' => 'integer'];
+            'finalized_tmdb_id' => 'integer', 'notification_sequence' => 'integer', 'match_release' => 'array'];
     }
 
     public function host(): BelongsTo

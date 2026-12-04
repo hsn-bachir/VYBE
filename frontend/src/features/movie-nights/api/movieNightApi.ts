@@ -1,10 +1,15 @@
 import { api } from '../../../lib/api/client'
+import type { MovieSummary } from '../../movies/types/movie.types'
 import { MovieNightRequestCancelled } from './errors'
 import type { Candidate, CandidateId, EventFields, Invitation, MovieNight, NightFilters, NightSummary, Page, Pagination, Participant, ReceivedInvitation, ShortlistPage, TmdbId, Vote, VoteTotals } from '../types/movieNight.types'
 
 const base = '/api/v1/me/movie-nights'
 // Mandatory guard is supplied by the owner-scoped query/mutation layer, including after CSRF.
 export interface RequestContext { isCurrent: () => boolean; signal?: AbortSignal }
+export interface GroupMatchResult {
+  data: MovieSummary[]
+  meta: { mode: 'group' | 'general'; explanation: string }
+}
 function check(context: RequestContext) {
   if (context.signal?.aborted || !context.isCurrent()) throw new MovieNightRequestCancelled()
 }
@@ -36,6 +41,9 @@ export const movieNightApi = {
   received: (p: Pagination, c: RequestContext) => read<Page<ReceivedInvitation>>(`${base}/invitations`, page(p), c),
   rsvp: async (id: number, rsvp_status: 'accepted' | 'declined', c: RequestContext) => (await write<{ data: Invitation }>('put', `${base}/${id}/rsvp`, { rsvp_status }, c)).data,
   shortlist: (id: number, p: Pagination, c: RequestContext) => read<ShortlistPage>(`${base}/${id}/movies`, page(p), c),
+  match: (id: number, c: RequestContext) => read<GroupMatchResult>(`${base}/${id}/recommendations`, undefined, c),
+  matchConsent: async (id: number, c: RequestContext) => (await read<{ data: { enabled: boolean } }>(`${base}/${id}/match-consent`, undefined, c)).data,
+  setMatchConsent: async (id: number, enabled: boolean, c: RequestContext) => (await write<{ data: { enabled: boolean } }>('put', `${base}/${id}/match-consent`, { enabled }, c)).data,
   nominate: async (id: number, tmdb_id: TmdbId, c: RequestContext) => (await write<{ data: Candidate }>('post', `${base}/${id}/movies`, { tmdb_id }, c)).data,
   remove: async (id: number, candidate: CandidateId, c: RequestContext) => { await write<void>('delete', `${base}/${id}/movies/${candidate}`, undefined, c) },
   vote: async (id: number, movie_night_movie_id: CandidateId, c: RequestContext) => (await write<{ data: Vote }>('put', `${base}/${id}/vote`, { movie_night_movie_id }, c)).data,

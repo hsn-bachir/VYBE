@@ -4,7 +4,7 @@ import { api } from '../../../lib/api/client'
 import { Button } from '../../../components/ui/Button'
 import { useAuth, authKey } from '../../auth/hooks/useAuth'
 import { useAccess } from '../../auth/hooks/useAccess'
-import { requestReviewAnalysis, type ReviewLanguage } from '../api/sentimentApi'
+import { requestReviewAnalysis, withdrawReviewAnalysis, type ReviewLanguage } from '../api/sentimentApi'
 import '../reviews.css'
 
 type ToneSummary = { counts: Record<'positive' | 'neutral' | 'negative' | 'uncertain' | 'unavailable', number> | null; coverage: { eligible: number; analyzed: number } }
@@ -47,6 +47,7 @@ export default function CommunityToneSection({ movie }: { movie: number }) {
   const auth = useAuth()
   const owner = auth.data?.email_verified_at ? auth.data.id : 0
   const access = useAccess(auth.data?.id, !!auth.data?.email_verified_at)
+  const client = useQueryClient()
   const summaryKey = ['movies', movie, 'sentiment'] as const
   const ownKey = ['me', owner, movie, 'sentiment'] as const
   const summary = useQuery({ queryKey: summaryKey, queryFn: async ({ signal }) => (await api.get<{ data: ToneSummary }>(`/api/v1/movies/${movie}/sentiment`, { signal })).data.data, staleTime: 30_000, retry: false })
@@ -55,17 +56,28 @@ export default function CommunityToneSection({ movie }: { movie: number }) {
   const counts = summary.data?.counts
   const status = own.data?.status
   const canRequest = status === 'awaiting_consent' || status === 'failed' || status === 'unsupported'
+  const active = access.data?.account_status === 'active'
+  const withdraw = useMutation({
+    mutationFn: () => withdrawReviewAnalysis(movie, () => client.getQueryData<{ id: number } | null>(authKey)?.id === owner),
+    onSuccess: async () => {
+      await Promise.all([client.invalidateQueries({ queryKey: ownKey }), client.invalidateQueries({ queryKey: summaryKey })])
+    },
+  })
   return <section className="community-reviews" aria-labelledby="community-tone-heading">
     <div className="section-heading"><div><p className="eyebrow">A different lens</p><h2 id="community-tone-heading">Community Tone<span className="accent-period">.</span></h2></div></div>
     <p className="reviews-intro">An optional AI reading of review text. It is not a star rating or a moderation decision.</p>
     {summary.isPending ? <p role="status">Loading community tone…</p> : summary.isError ? <div role="alert"><p>Community tone is unavailable.</p><Button type="button" onClick={() => void summary.refetch()}>Retry community tone</Button></div>
       : summary.data && (!counts || summary.data.coverage.analyzed < 3 ? <p>Insufficient analyzed reviews to describe community tone. {summary.data.coverage.analyzed} of {summary.data.coverage.eligible} visible reviews analyzed.</p>
         : <div><ul aria-label="Review tone counts" className="genre-list">{(['positive', 'neutral', 'negative', 'uncertain'] as const).map(label => <li key={label}>{label}: {counts?.[label] ?? 0}</li>)}</ul><p>{summary.data.coverage.analyzed} of {summary.data.coverage.eligible} visible reviews analyzed. {counts?.unavailable ?? 0} unavailable.</p></div>)}
-    {owner > 0 && access.data?.account_status === 'active' && (own.isPending ? <p role="status">Checking your review’s analysis status…</p>
+    {owner > 0 && (active || access.data?.account_status === 'restricted') && (own.isPending ? <p role="status">Checking your review’s analysis status…</p>
       : own.isError ? <div role="alert"><p>Could not check your analysis status.</p><Button type="button" onClick={() => void own.refetch()}>Retry status</Button></div>
         : own.data?.has_review && own.data.visible && <div className="review-personal-actions tone-consent">
-          {canRequest ? <ConsentForm key={`${owner}:${movie}:${own.data.body_fingerprint}`} movie={movie} owner={owner} tone={own.data} />
+          {canRequest && active && !withdraw.isPending ? <ConsentForm key={`${owner}:${movie}:${own.data.body_fingerprint}`} movie={movie} owner={owner} tone={own.data} />
             : <p role="status">{statusText[status ?? ''] ?? 'Analysis is unavailable.'}</p>}
+          {status !== 'awaiting_consent' && <Button disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
+            {withdraw.isPending ? 'Withdrawing…' : 'Withdraw analysis consent'}
+          </Button>}
+          {withdraw.isError && <p role="alert">Could not withdraw consent. Try again.</p>}
         </div>)}
   </section>
 }
