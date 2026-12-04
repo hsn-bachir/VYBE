@@ -42,7 +42,7 @@ class ActivityPrivacyTest extends TestCase
 
     private function dto(array $preferences, bool $canEnable = true): array
     {
-        return ['data' => [...$preferences, 'can_enable_sharing' => $canEnable]];
+        return ['data' => [...$preferences, 'share_watched' => false, 'can_enable_sharing' => $canEnable]];
     }
 
     private function activity(User $user, string $kind, int $source): int

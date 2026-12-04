@@ -8,6 +8,7 @@ import { changeFollow, readFollowCounts, readFollowPage, readFollowRelationship 
 import type { FollowDirection, FollowPage } from '../types/follow.types'
 import { refreshActivity } from '../../activity/hooks/activityCache'
 import { refreshPeople } from './peopleCache'
+import { refreshSocial } from '../../recommendations/social'
 
 export const followKeys = {
   counts: (id: number) => ['public-follows', 'counts', id] as const,
@@ -41,6 +42,7 @@ export function refreshFollowEligibility(client: QueryClient, current: () => boo
   return reset(client, { predicate: query => query.queryKey[0] === 'public-follows' || query.queryKey[0] === 'me' && query.queryKey[2] === 'following' }, current)
 }
 export async function synchronizeFollows(client: QueryClient, viewer: number, id: number, current: () => boolean) {
+  void refreshSocial(client, viewer, current)
   if (!await refreshActivity(client, current)) return false
   if (!await refreshPeople(client, current)) return false
   return reset(client, { predicate: ({ queryKey: key }) => key[0] === 'public-follows' && (key[1] === 'counts' && [viewer, id].includes(Number(key[2]))

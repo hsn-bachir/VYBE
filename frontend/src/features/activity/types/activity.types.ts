@@ -11,5 +11,5 @@ export type Activity = ActivityIdentity & (
   | { kind: 'collection'; collection: PublicCollection }
 )
 export interface ActivityPage { data: Activity[]; meta: { per_page: number; next_cursor: string | null; metadata_unavailable: boolean } }
-export interface ActivityPrivacy { share_reviews: boolean; share_ratings: boolean; share_collections: boolean; can_enable_sharing: boolean }
+export interface ActivityPrivacy { share_reviews: boolean; share_ratings: boolean; share_collections: boolean; share_watched: boolean; can_enable_sharing: boolean }
 export type SharingField = Exclude<keyof ActivityPrivacy, 'can_enable_sharing'>

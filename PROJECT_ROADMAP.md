@@ -167,7 +167,7 @@ M7.1–M7.3 merged into `dev` at `9a9c8d5` (PR #35), M7.4–M7.5 at `53750d7` (P
 | **M8.1** | Final integration corrections | 🟡 Local branch | Windows launcher and setup, discussion reconnect, public sentiment suppression, dependency security and docs. [Evidence](docs/development/m8-stabilization.md) |
 | **M8.2** | Performance investigation and stabilization | 🟡 Local branch | Request and browser fixtures, measured For You optimization, session/cache query analysis and existing query plans. [Evidence](docs/development/m8-stabilization.md#performance-evidence) |
 | **M8.2.1** | Redis integration | 🟡 Local branch | Dedicated Redis, Core sessions and rate limits, isolated Catalog caching and shared locks. [Cutover and verification](docs/development/m8-redis.md) |
-| **M8.3** | Integrated local acceptance | 🔬 | Clean-clone setup and disposable PostgreSQL readiness, then two-user, live-provider, browser and cross-service acceptance. [Sequence](docs/development/m8-stabilization.md#m83-acceptance-sequence) |
+| **M8.3** | AI Movie Concierge and Popular in Your Circle | 🟡 Local branch | Catalog-verified conversational discovery and follower-only aggregation from opted-in future watches. [Contract and demonstration](docs/api/m8-intelligent-social-discovery.md) |
 | **M8.4** | Live external integrations | 🔬 | Real TMDB/provider tests, errors, 429 and outages, attribution, privacy, real dates/times. |
 | **M8.5** | Firebase/mail/security | 🔬 | Provider login, verification/reset, invitations/SMTP, cookies, CSRF, session revocation, admin controls, privacy matrix. |
 | **M8.6** | Performance/load/accessibility | 🔬 | Cold/warm FYP, cached Discover, pagination/large history, SQL/HTTP counts, UI at 390/768/1024/1440px, keyboard/reduced motion. |

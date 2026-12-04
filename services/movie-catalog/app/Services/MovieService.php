@@ -81,6 +81,13 @@ class MovieService
         return $this->cachedListing($key, $page, fn () => $query === null ? $this->client->popular($page) : $this->client->search($query, $page));
     }
 
+    public function contributor(string $name, string $role): array
+    {
+        $key = 'catalog:contributor:v2:'.hash('sha256', $role.':'.mb_strtolower($name));
+
+        return $this->cachedListing($key, 1, fn () => $this->client->contributorMovies($name, $role));
+    }
+
     public function discover(array $filters): array
     {
         if ($filters['category'] === 'trending') {

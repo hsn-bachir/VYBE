@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Internal\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Movies\ContributorMoviesRequest;
 use App\Http\Requests\Movies\DiscoverMoviesRequest;
 use App\Http\Requests\Movies\ListMoviesRequest;
 use App\Http\Requests\Movies\MovieSummariesRequest;
@@ -34,6 +35,13 @@ class MovieController extends Controller
     public function popular(ListMoviesRequest $request): AnonymousResourceCollection
     {
         $result = $this->movies->ranking((int) $request->validated('page', 1));
+
+        return MovieSummaryResource::collection($result['movies'])->additional(['meta' => $result['meta']]);
+    }
+
+    public function contributor(ContributorMoviesRequest $request): AnonymousResourceCollection
+    {
+        $result = $this->movies->contributor($request->validated('name'), $request->validated('role'));
 
         return MovieSummaryResource::collection($result['movies'])->additional(['meta' => $result['meta']]);
     }

@@ -22,7 +22,7 @@ import { detailOptions } from '../../movies/hooks/useMovies'
 
 const user: User = { id: 5, username: 'viewer', email: 'private@example.test', email_verified_at: '2026-01-01', avatar_url: null }
 const actor = { id: 7, username: 'film_fan', avatar_url: null }
-const privacy = { share_reviews: false, share_ratings: true, share_collections: false, can_enable_sharing: true }
+const privacy = { share_reviews: false, share_ratings: true, share_collections: false, share_watched: false, can_enable_sharing: true }
 const rating: Activity = { id: '18446744073709551615', kind: 'rating', occurred_at: '2026-11-27T10:00:00Z', actor, rating: { tmdb_id: 550, rating: 4 }, movie: null, metadata_status: 'missing' }
 const review: Activity = { id: '9007199254740993', kind: 'review', occurred_at: rating.occurred_at, actor, review: { id: '9007199254740992', tmdb_id: 550, body: 'Secret plot twist', contains_spoilers: true, created_at: null, updated_at: null }, movie: null, metadata_status: 'unavailable' }
 const collection: Activity = { id: '3', kind: 'collection', occurred_at: rating.occurred_at, actor, collection: { id: 10, name: 'Shared films', description: null, movie_count: 1, creator: actor, preview_movies: [{ tmdb_id: 550, title: null, poster_path: null }] } }
@@ -133,8 +133,9 @@ it('discloses the entire public audience and preserves restricted disable-only c
   expect(html).toContain('never historical activity')
   expect(html).toContain('does not restore them')
   expect(html).toContain('Original reviews, ratings and collection visibility stay unchanged')
-  expect(html.match(/type="checkbox"/g)).toHaveLength(3)
-  expect(html.match(/disabled=""/g)).toHaveLength(2)
+  expect(html).toContain('only to followers’ Circle recommendations')
+  expect(html.match(/type="checkbox"/g)).toHaveLength(4)
+  expect(html.match(/disabled=""/g)).toHaveLength(3)
   expect(html).toContain('checked=""')
 })
 it('hides cached cards during revalidation and after authoritative errors', () => {
