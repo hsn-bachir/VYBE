@@ -18,7 +18,9 @@ class ActivityPrivacyService
     private function projection(User $actor, ActivityPrivacySetting $settings): array
     {
         return ['share_reviews' => $settings->share_reviews, 'share_ratings' => $settings->share_ratings,
-            'share_collections' => $settings->share_collections, 'can_enable_sharing' => $actor->canWriteCommunity()];
+            'share_collections' => $settings->share_collections,
+            'share_watched' => $settings->share_watched_after_id !== null,
+            'can_enable_sharing' => $actor->canWriteCommunity()];
     }
 
     public function read(User $actor): array
@@ -50,6 +52,14 @@ class ActivityPrivacyService
                     if ($preferences[$field] === false) {
                         $disabled[] = $kind;
                     }
+                }
+            }
+            if (array_key_exists('share_watched', $preferences)) {
+                if (! $preferences['share_watched']) {
+                    $settings->share_watched_after_id = null;
+                } elseif ($settings->share_watched_after_id === null) {
+                    // LibraryService takes this same actor lock before creating watched rows.
+                    $settings->share_watched_after_id = $current->watchedMovies()->max('id') ?? 0;
                 }
             }
             $settings->save();

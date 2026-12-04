@@ -11,7 +11,7 @@ export function MovieNavigation({
   const nav = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
 
-  const section = pathname === "/activity"
+  const section = pathname === "/concierge" ? "concierge" : pathname === "/activity"
     ? "activity"
     : pathname === "/"
       ? "home"
@@ -108,6 +108,12 @@ export function MovieNavigation({
           aria-current={section === "for-you" ? "page" : undefined}
         >
           For You
+        </Link>
+      )}
+
+      {showLibrary && (
+        <Link to="/concierge" aria-current={section === "concierge" ? "page" : undefined}>
+          AI Concierge
         </Link>
       )}
 

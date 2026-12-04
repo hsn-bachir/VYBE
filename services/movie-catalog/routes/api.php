@@ -19,6 +19,7 @@ Route::middleware('catalog.internal')->prefix('internal/v1')->group(function ():
     Route::get('/movies/popular', [MovieController::class, 'popular']);
     Route::get('/movies/discover', [MovieController::class, 'discover']);
     Route::get('/movies/search', [MovieController::class, 'search']);
+    Route::get('/movies/contributor', [MovieController::class, 'contributor']);
     Route::post('/movies/summaries', [MovieController::class, 'summaries']);
     Route::post('/movies/genres', [MovieController::class, 'genres']);
     Route::post('/movies/recommendation-candidates', RecommendationCandidateController::class);

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { MovieGrid, MovieGridSkeleton } from '../movies/components/MovieGrid'
@@ -49,5 +50,6 @@ export function WeatherSection({ owner }: { owner: number }) {
           : <p role="status">No matching cities found. Try a fuller name.</p>}
     </div>}
     {city && <WeatherSuggestionResults data={suggestions.data} pending={suggestions.isPending} error={suggestions.isError} retry={() => void suggestions.refetch()} />}
+    {city && suggestions.data && <Link className="text-link" to="/concierge" state={{ conciergeCity: { owner, id: city.id, name: city.name } }}>Use this weather in AI Concierge ↗</Link>}
   </section>
 }

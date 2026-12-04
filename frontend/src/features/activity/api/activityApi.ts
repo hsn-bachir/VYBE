@@ -61,12 +61,13 @@ export async function readActivity(subject: number | null, cursor: string | null
   return { data: entries, meta: { per_page: 20, next_cursor: payload.meta.next_cursor, metadata_unavailable: payload.meta.metadata_unavailable } }
 }
 export function projectPrivacy(value: ActivityPrivacy): ActivityPrivacy {
-  if (!value || [value.share_reviews, value.share_ratings, value.share_collections, value.can_enable_sharing].some(v => typeof v !== 'boolean')) return unavailable()
-  return { share_reviews: value.share_reviews, share_ratings: value.share_ratings, share_collections: value.share_collections, can_enable_sharing: value.can_enable_sharing }
+  if (!value || [value.share_reviews, value.share_ratings, value.share_collections, value.can_enable_sharing].some(v => typeof v !== 'boolean')
+    || (value.share_watched !== undefined && typeof value.share_watched !== 'boolean')) return unavailable()
+  return { share_reviews: value.share_reviews, share_ratings: value.share_ratings, share_collections: value.share_collections, share_watched: value.share_watched ?? false, can_enable_sharing: value.can_enable_sharing }
 }
 export async function readActivityPrivacy(signal?: AbortSignal) { return projectPrivacy((await api.get<{ data: ActivityPrivacy }>('/api/v1/me/activity-privacy', { signal })).data.data) }
 export async function changeActivityPrivacy(field: SharingField, value: boolean, current: () => boolean) {
-  if (!['share_reviews', 'share_ratings', 'share_collections'].includes(field) || typeof value !== 'boolean') throw new Error('Invalid sharing preference.')
+  if (!['share_reviews', 'share_ratings', 'share_collections', 'share_watched'].includes(field) || typeof value !== 'boolean') throw new Error('Invalid sharing preference.')
   if (!current()) throw new Error('The signed-in account changed.')
   await api.get('/sanctum/csrf-cookie')
   if (!current()) throw new Error('The signed-in account changed.')

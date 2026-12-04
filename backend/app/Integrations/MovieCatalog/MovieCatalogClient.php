@@ -57,6 +57,11 @@ class MovieCatalogClient
         return $this->listing('search', ['query' => $query, 'page' => $page]);
     }
 
+    public function contributor(string $name, string $role): array
+    {
+        return $this->listing('contributor', ['name' => $name, 'role' => $role, 'page' => 1]);
+    }
+
     public function details(int $id): array
     {
         $body = $this->request((string) $id, [], true);
@@ -323,6 +328,7 @@ class MovieCatalogClient
                 ->connectTimeout(config('movie_catalog.connect_timeout'))
                 ->timeout(match ($path) {
                     'recommendation-candidates' => 25,
+                    'contributor' => 24,
                     'summaries', 'genres' => config('movie_catalog.summary_timeout'),
                     default => config('movie_catalog.timeout'),
                 })->withoutRedirecting()

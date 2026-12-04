@@ -7,6 +7,7 @@ import { changeMembership, libraryPage, libraryState } from '../api/libraryApi'
 import type { LibraryKind, LibraryState } from '../types/library.types'
 import { profileKey } from '../../profile/hooks/profileKeys'
 import { refreshRecommendations } from '../../recommendations/recommendations'
+import { refreshSocial } from '../../recommendations/social'
 
 export const libraryKeys = {
   owner: (userId: number) => ['library', userId] as const,
@@ -55,6 +56,7 @@ export function useMembership(userId: number, kind: LibraryKind, id: number, onC
       } : undefined)
       onConfirmed?.()
       void refreshRecommendations(client, userId, add ? id : undefined)
+      if (kind === 'watched') void refreshSocial(client, userId, isCurrent)
       // The server has confirmed this write and the visible state is updated.
       // Refresh other views without keeping the button pending for their network requests.
       void client.invalidateQueries({ queryKey: libraryKeys.list(userId, kind) })

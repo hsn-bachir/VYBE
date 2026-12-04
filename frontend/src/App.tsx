@@ -16,6 +16,7 @@ const CreateMovieNightPage = lazy(() => import('./features/movie-nights/pages/Cr
 const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/MovieNightDetailPage'))
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
+const ConciergePage = lazy(() => import('./features/concierge/ConciergePage'))
 const NearbyCinemasPage = lazy(() => import('./features/places/NearbyCinemasPage'))
 const FollowingActivityPage = lazy(() => import('./features/activity/pages/FollowingActivityPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/notifications" element={<Suspense fallback={<VybeLoader label="Opening notifications…" />}><NotificationsPage /></Suspense>} />
         <Route path="/activity" element={<Suspense fallback={<VybeLoader label="Opening following activity…" />}><FollowingActivityPage /></Suspense>} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
+        <Route path="/concierge" element={<Suspense fallback={<VybeLoader label="Opening AI Concierge…" />}><ConciergePage /></Suspense>} />
         <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
         <Route element={<RequireAdmin />}>
           <Route path="/admin" element={<Suspense fallback={<VybeLoader label="Opening administration…" />}><AdminPage /></Suspense>} />

@@ -75,6 +75,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('verification', fn (Request $request) => Limit::perMinute(3)->by('verification:'.$request->user()->getKey()));
         RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(20)->by('verification-link:'.$request->ip()));
         RateLimiter::for('library-read', fn (Request $request) => Limit::perMinute(120)->by('library-read:'.$request->user()->getKey()));
+        RateLimiter::for('movie-concierge', fn (Request $request) => [
+            Limit::perMinute(8)->by('concierge:user:'.$request->user()->getKey()),
+            Limit::perMinute(30)->by('concierge:ip:'.$request->ip()),
+        ]);
         RateLimiter::for('library-write', fn (Request $request) => Limit::perMinute(60)->by('library-write:'.$request->user()->getKey()));
         RateLimiter::for('sentiment-consent', fn (Request $request) => [
             Limit::perHour(10)->by('sentiment-consent:user:'.$request->user()->getKey()),

@@ -199,7 +199,7 @@ it('ignores old-account callbacks and discards people data during account switch
 it('does not invalidate directory or public reviews for activity preference changes', async () => {
   const client = cache(), key = peopleKeys.page(5, null, 1), reviews = publicReviewKeys.page(5, 1)
   client.setQueryData(key, page()); client.setQueryData(reviews, 'unchanged')
-  await privacyMutationOptions(client, 5, vi.fn()).onSuccess({ share_reviews: false, share_ratings: false, share_collections: false, can_enable_sharing: true }, { field: 'share_reviews', value: false, session: client.getQueryData<User>(authKey)! })
+  await privacyMutationOptions(client, 5, vi.fn()).onSuccess({ share_reviews: false, share_ratings: false, share_collections: false, share_watched: false, can_enable_sharing: true }, { field: 'share_reviews', value: false, session: client.getQueryData<User>(authKey)! })
   expect(client.getQueryData(key)).toEqual(page()); expect(client.getQueryData(reviews)).toBe('unchanged')
 })
 it('keeps the filtered feed, cursor, people search and public-profile presentation independent', () => {

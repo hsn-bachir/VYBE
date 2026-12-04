@@ -11,6 +11,7 @@ import { MovieState } from '../movies/components/MovieState'
 import { movieError } from '../movies/api/moviesApi'
 import { recommendationOptions } from './recommendations'
 import { WeatherSection } from './WeatherSection'
+import { socialOptions } from './social'
 import './recommendations.css'
 
 const SaveCollectionDialog = lazy(() => import('../collections/components/SaveCollectionDialog'))
@@ -26,6 +27,21 @@ function RecommendationActions({ owner, id, title }: { owner: number; id: number
     {save && <Suspense fallback={<span role="status">Opening collections…</span>}><SaveCollectionDialog owner={owner} movie={id} title={title} onClose={() => setSave(false)} /></Suspense>}
   </div>
 }
+function CircleSection({ owner }: { owner: number }) {
+  const result = useQuery(socialOptions(owner))
+  useLibraryAccessError(result.error, owner)
+  if (!owner || result.isPending || (result.data?.data.length === 0 && !result.data.meta.metadata_unavailable)) return null
+  return <section className="movie-section recommendation-section circle-section" aria-labelledby="circle-title">
+    <div className="section-heading"><div><h2 id="circle-title">Popular in Your Circle</h2><p>Discover what people you follow have been watching.</p></div></div>
+    {result.isError || result.data?.meta.metadata_unavailable
+      ? <MovieState title="Circle picks are temporarily unavailable." retry={() => void result.refetch()}>Please try again in a moment.</MovieState>
+      : result.isFetching ? <MovieGridSkeleton count={6} label="Refreshing Circle picks" />
+        : <ul className="movie-grid">{result.data?.data.map(({ movie, watched_by }) =>
+          <MovieCard key={movie.tmdb_id} movie={movie}><p>Watched by {watched_by} {watched_by === 1 ? 'person' : 'people'} you follow</p>
+            <RecommendationActions owner={owner} id={movie.tmdb_id} title={movie.title} /></MovieCard>)}</ul>}
+  </section>
+}
+
 export default function ForYouPage() {
   const auth = useAuth()
   const owner = auth.data?.email_verified_at ? auth.data.id : 0
@@ -41,5 +57,6 @@ export default function ForYouPage() {
           <ul className="movie-grid">{section.movies.map(movie => <MovieCard key={movie.tmdb_id} movie={movie}><RecommendationActions owner={owner} id={movie.tmdb_id} title={movie.title} /></MovieCard>)}</ul>
         </section>) : <MovieState title="A new chapter is on its way.">No eligible films are available right now. <Link to="/discover">Explore Discover</Link> or try again later.</MovieState>}
       </>}
+    <CircleSection owner={owner} />
   </div>
 }

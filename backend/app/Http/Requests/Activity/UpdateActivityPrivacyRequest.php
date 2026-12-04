@@ -23,7 +23,7 @@ class UpdateActivityPrivacyRequest extends ReadActivityPrivacyRequest
             }
         };
 
-        return array_fill_keys(['share_reviews', 'share_ratings', 'share_collections'], ['sometimes', 'required', $boolean]);
+        return array_fill_keys(['share_reviews', 'share_ratings', 'share_collections', 'share_watched'], ['sometimes', 'required', $boolean]);
     }
 
     public function after(): array

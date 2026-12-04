@@ -1,0 +1,23 @@
+.concierge-page{padding-block:clamp(2rem,5vw,4.5rem);min-width:0}
+.concierge-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;margin-bottom:2rem}
+.concierge-heading h1{font-size:clamp(2.75rem,7vw,5rem);line-height:1.05;margin:0 0 .9rem}
+.concierge-heading p,.concierge-compose>p{color:var(--color-muted)}
+.concierge-examples,.concierge-compose{background:var(--color-surface);border:1px solid var(--color-border);border-radius:1rem;padding:clamp(1rem,3vw,1.75rem)}
+.concierge-examples h2{font-size:1.2rem;margin:0 0 .85rem}
+.concierge-examples ul{display:flex;flex-wrap:wrap;gap:.65rem;margin:0;padding:0;list-style:none}
+.concierge-examples .button{white-space:normal;text-align:left}
+.concierge-thread,.concierge-turn{display:grid;gap:1rem;min-width:0}
+.concierge-thread{margin-block:1rem}
+.concierge-user{justify-self:end;max-width:min(92%,42rem);overflow-wrap:anywhere;padding:.85rem 1rem;border-radius:1rem;background:var(--color-surface);border:1px solid var(--color-border);margin:0}
+.concierge-user strong{margin-right:.4rem;color:var(--color-primary)}
+.concierge-reply{border-left:2px solid var(--color-primary);padding-left:clamp(.75rem,2vw,1.5rem);min-width:0}
+.concierge-reply p{margin:.3rem 0 .7rem}
+.concierge-speaker{font-weight:700}
+.concierge-reply .movie-grid{margin-top:1rem}
+.concierge-compose label{display:block;font-weight:700;margin-bottom:.65rem}
+.concierge-compose-row{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}
+.concierge-compose textarea{flex:1 1 20rem;min-width:0;resize:vertical;background:var(--color-background);color:var(--color-foreground);border:1px solid var(--color-border);border-radius:.6rem;padding:.75rem;font:inherit}
+.concierge-compose textarea:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.concierge-compose>p{font-size:.82rem;margin:.65rem 0 0}
+.concierge-error,.concierge-status{padding:.75rem 1rem;background:var(--color-surface);border-radius:.75rem}
+.concierge-error p{margin:0 0 .5rem}

@@ -21,6 +21,52 @@ class TmdbClient
         return $this->get('search/movie', ['query' => $query, 'page' => $page, 'include_adult' => 'false']);
     }
 
+    public function contributorMovies(string $name, string $role): array
+    {
+        $search = $this->get('search/person', ['query' => $name, 'page' => 1, 'include_adult' => 'false']);
+        if (! is_array($search['results'] ?? null) || ! array_is_list($search['results'])) {
+            throw new UpstreamUnavailable;
+        }
+        $people = [];
+        foreach (array_slice($search['results'], 0, 20) as $person) {
+            if (is_array($person) && is_string($person['name'] ?? null) && mb_strtolower($person['name']) === mb_strtolower($name)
+                && is_int($person['id'] ?? null) && $person['id'] > 0 && $person['id'] <= 2147483647
+                && ($person['adult'] ?? false) === false) {
+                $people[$person['id']] = $person;
+            }
+        }
+        if (count($people) > 1) {
+            $department = $role === 'director' ? 'Directing' : 'Acting';
+            $roleMatches = array_filter($people, fn ($person) => ($person['known_for_department'] ?? null) === $department);
+            $people = $roleMatches ?: $people;
+        }
+        if (count($people) > 1) {
+            $popularity = fn ($person) => is_numeric($person['popularity'] ?? null) ? (float) $person['popularity'] : 0.0;
+            uasort($people, fn ($a, $b) => $popularity($b) <=> $popularity($a));
+            [$first, $next] = array_values($people);
+            if ($popularity($first) >= max(1, 2 * $popularity($next))) {
+                $people = array_slice($people, 0, 1, true);
+            }
+        }
+        $matches = [];
+        if (count($people) === 1) {
+            $credits = $this->get('person/'.array_key_first($people).'/movie_credits', []);
+            $rows = $credits[$role === 'director' ? 'crew' : 'cast'] ?? null;
+            if (! is_array($rows) || ! array_is_list($rows)) {
+                throw new UpstreamUnavailable;
+            }
+            foreach (array_slice($rows, 0, 300) as $row) {
+                if (is_array($row) && is_int($row['id'] ?? null) && ($row['adult'] ?? false) === false
+                    && ($role !== 'director' || ($row['job'] ?? null) === 'Director')) {
+                    $matches[$row['id']] = $row;
+                }
+            }
+            uasort($matches, fn ($a, $b) => ((float) ($b['popularity'] ?? 0) <=> (float) ($a['popularity'] ?? 0)) ?: ($a['id'] <=> $b['id']));
+        }
+
+        return ['page' => 1, 'total_pages' => 1, 'total_results' => count($matches), 'results' => array_values(array_slice($matches, 0, 20))];
+    }
+
     /** Provider filters are built only from the validated discovery contract. */
     public function discover(array $filters): array
     {

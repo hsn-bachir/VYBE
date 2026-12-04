@@ -124,7 +124,7 @@ it('synchronizes confirmed review and profile identity changes only for their au
 })
 it('does not clear public reviews when activity review sharing changes', async () => {
   const client = cache(); client.setQueryData(authKey, user); client.setQueryData(publicReviewKeys.page(7, 1), page())
-  await privacyMutationOptions(client, 7, vi.fn()).onSuccess({ share_reviews: false, share_ratings: false, share_collections: false, can_enable_sharing: true }, { field: 'share_reviews', value: false, session: user })
+  await privacyMutationOptions(client, 7, vi.fn()).onSuccess({ share_reviews: false, share_ratings: false, share_collections: false, share_watched: false, can_enable_sharing: true }, { field: 'share_reviews', value: false, session: user })
   expect(client.getQueryData(publicReviewKeys.page(7, 1))).toEqual(page())
 })
 it('mounts public reviews only after successful public identity retrieval', async () => {
