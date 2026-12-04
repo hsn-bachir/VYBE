@@ -8,6 +8,7 @@ import { storeAuthenticatedUser, useAuthenticate } from '../hooks/useAuth'
 import type { SocialProvider } from '../api/firebaseSocial'
 import { ProviderIcon } from './ProviderIcon'
 import { Alert } from '../../../components/ui/Alert'
+import { postAuthPath } from '../guards/access'
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const registering = mode === 'register'
@@ -15,6 +16,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const query = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+  const destination = postAuthPath(location.state?.from)
   const [localErrors, setLocalErrors] = useState<Record<string, string[]>>({})
   const [socialPending, setSocialPending] = useState<SocialProvider | null>(null)
   const [socialFailure, setSocialFailure] = useState('')
@@ -38,8 +40,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setLocalErrors({})
     try {
       const signedIn = await mutation.mutateAsync(registering ? values : { email: values.email, password: values.password })
-      const from = location.state?.from
-      navigate(!signedIn.email_verified_at ? '/verify-email' : typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !/^\/(login|register)/.test(from) ? from : '/', { replace: true })
+      navigate(signedIn.email_verified_at ? destination : '/verify-email', { replace: true })
     } catch { /* Persistent, accessible error shown below. */ }
   }
 
@@ -50,12 +51,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       const { firebaseSocialSignIn } = await import('../api/firebaseSocial')
       const result = await firebaseSocialSignIn(provider)
       if (result.kind === 'onboarding') {
-        navigate('/auth/social/username')
+        navigate('/auth/social/username', { state: { from: destination } })
         return
       }
       await storeAuthenticatedUser(query, result.user)
-      const from = location.state?.from
-      navigate(!result.user.email_verified_at ? '/verify-email' : typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !/^\/(login|register)/.test(from) ? from : '/', { replace: true })
+      navigate(result.user.email_verified_at ? destination : '/verify-email', { replace: true })
     } catch (failure) {
       setSocialFailure(errorDetails(failure).message)
     } finally {

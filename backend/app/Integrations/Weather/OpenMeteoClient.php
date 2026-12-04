@@ -13,7 +13,7 @@ class OpenMeteoClient
     {
         $key = 'weather:city-search:v1:'.hash('sha256', mb_strtolower($query));
 
-        return Cache::remember($key, 86400, function () use ($query): array {
+        $cities = Cache::remember($key, 86400, function () use ($query): array {
             $body = $this->get('https://geocoding-api.open-meteo.com/v1/search',
                 ['name' => $query, 'count' => 5, 'language' => 'en', 'format' => 'json']);
             if (! is_array($body['results'] ?? []) || ! array_is_list($body['results'] ?? [])) {
@@ -22,6 +22,12 @@ class OpenMeteoClient
 
             return array_values(array_filter(array_map($this->city(...), array_slice($body['results'] ?? [], 0, 5))));
         });
+
+        foreach ($cities as $city) {
+            Cache::add('weather:city:v1:'.$city['id'], $city, 86400);
+        }
+
+        return $cities;
     }
 
     public function cityById(int $id): ?array
@@ -43,7 +49,7 @@ class OpenMeteoClient
 
     public function current(array $city): array
     {
-        return Cache::remember('weather:current:v1:'.$city['id'], 600, function () use ($city): array {
+        $forecast = function () use ($city): array {
             $body = $this->get('https://api.open-meteo.com/v1/forecast', [
                 'latitude' => $city['latitude'], 'longitude' => $city['longitude'],
                 'current' => 'weather_code', 'timezone' => 'UTC', 'forecast_days' => 1,
@@ -58,7 +64,9 @@ class OpenMeteoClient
             }
 
             return ['code' => $code, 'observed_at' => $parsed->format('Y-m-d\TH:i:s\Z')];
-        });
+        };
+
+        return $city['id'] === null ? $forecast() : Cache::remember('weather:current:v1:'.$city['id'], 600, $forecast);
     }
 
     private function city(mixed $row): ?array

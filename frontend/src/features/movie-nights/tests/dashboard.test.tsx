@@ -37,34 +37,28 @@ async function renderApp(client: QueryClient, path: string) {
   await stream.allReady
   return new Response(stream).text()
 }
-it.each(['/movie-nights', '/movie-nights/new', '/movie-nights/12'])('highlights Movie Nights after Library on %s', path => {
+it.each(['/community/movie-nights', '/movie-nights', '/movie-nights/new', '/movie-nights/12'])('highlights Community on %s', path => {
   const html = render(setup(), path, <MovieNavigation showLibrary />)
-  expect(html).toContain('aria-current="page" href="/movie-nights"')
-  expect(html.indexOf('>Library</a>')).toBeLessThan(html.indexOf('>Movie Nights</a>'))
+  expect(html).toContain('aria-current="page" href="/community"')
+  expect(html.indexOf('>Community</a>')).toBeLessThan(html.indexOf('>Library</a>'))
 })
-it('keeps Nearby Cinemas and Movie Nights in the integrated personal navigation', () => {
-  const html = render(setup(), '/cinemas', <MovieNavigation showLibrary />)
-  expect(html).toContain('aria-current="page" href="/cinemas"')
-  expect(html).toContain('href="/collections"')
-  expect(html).toContain('href="/activity"')
-  expect(html).toContain('href="/movie-nights"')
-  expect(html.indexOf('>Collections</a>')).toBeLessThan(html.indexOf('>Activity</a>'))
-  expect(html.indexOf('>Activity</a>')).toBeLessThan(html.indexOf('>Cinemas</a>'))
-  expect(html.indexOf('>Cinemas</a>')).toBeLessThan(html.indexOf('>Library</a>'))
-  expect(html.indexOf('>Library</a>')).toBeLessThan(html.indexOf('>Movie Nights</a>'))
+it('groups cinema under Discover and shows only the five authenticated destinations', () => {
+  const html = render(setup(), '/discover/cinemas', <MovieNavigation showLibrary />)
+  expect(html).toContain('aria-current="page" href="/discover"')
+  expect([...html.matchAll(/>([^<>]+)<\/a>/g)].map(match => match[1])).toEqual(['Home', 'Discover', 'For You', 'Community', 'Library'])
 })
 it('preserves guest navigation and avoids matching similar route names', () => {
   expect(render(setup(), '/', <MovieNavigation />)).not.toContain('>Movie Nights</a>')
-  expect(render(setup(), '/movie-nights-other', <MovieNavigation showLibrary />)).not.toContain('aria-current="page" href="/movie-nights"')
+  expect(render(setup(), '/movie-nights-other', <MovieNavigation showLibrary />)).not.toContain('aria-current="page" href="/community"')
 })
-it.each(['/movie-nights', '/movie-nights/new', '/movie-nights/12'])('renders protected lazy route %s for verified sessions', async path => {
+it.each(['/community/movie-nights', '/movie-nights/new', '/movie-nights/12'])('renders protected lazy route %s for verified sessions', async path => {
   const client = setup(); seed(client)
   client.setQueryData(nightOptions(client, 7, { kind: 'detail', id: 12 }).queryKey, { ...night, my_rsvp: 'accepted', location: null, meeting_url: null, finalized_tmdb_id: null, finalized_at: null, cancelled_at: null, voting_open: true, created_at: '', updated_at: '' })
   const html = await renderApp(client, path)
   expect(html).toContain(path.endsWith('new') ? 'Create a movie night' : 'A little cinema')
-  expect(html).toContain('Movie Nights</a>')
+  expect(html).toContain('aria-current="page" href="/community"')
 })
-it.each(['/movie-nights', '/movie-nights/new', '/movie-nights/12'])('withholds %s from guests and unverified sessions', async path => {
+it.each(['/community/movie-nights', '/movie-nights/new', '/movie-nights/12'])('withholds %s from guests and unverified sessions', async path => {
   const client = setup(); seed(client)
   client.setQueryData(authKey, null)
   expect(await renderApp(client, path)).not.toContain('movie-nights-page')
@@ -133,7 +127,7 @@ it('preserves current view/status/page in shared server pagination links', () =>
   const html = render(setup(), '/movie-nights?view=nights&status=finalized&page=2', <MoviePagination page={2} totalPages={4} />)
   expect(html).toContain('/movie-nights?view=nights&amp;status=finalized&amp;page=3')
   expect(html).toContain('/movie-nights?view=nights&amp;status=finalized')
-  expect(dashboardTarget(new URLSearchParams('view=invitations&page=3&status=scheduled'), { view: 'nights' })).toBe('/movie-nights?view=nights&status=scheduled')
+  expect(dashboardTarget(new URLSearchParams('view=invitations&page=3&status=scheduled'), { view: 'nights' })).toBe('/community/movie-nights?view=nights&status=scheduled')
 })
 it.each(['page=0', 'page=-1', 'page=1.5', 'page=10001', 'page=abc', 'view=other', 'status=other'])('rejects malformed dashboard parameters %s', query => {
   expect(dashboardState(new URLSearchParams(query)).valid).toBe(false)
@@ -142,7 +136,7 @@ it.each(['page=0', 'page=-1', 'page=1.5', 'page=10001', 'page=abc', 'view=other'
 it.each(['scheduled', 'finalized', 'cancelled'] as const)('restores %s status and page from URL and resets page when changing filters', status => {
   const params = new URLSearchParams(`view=nights&status=${status}&page=3`)
   expect(dashboardState(params)).toEqual({ view: 'nights', status, page: 3, valid: true })
-  expect(dashboardTarget(params, { status: 'all' })).toBe('/movie-nights?view=nights&status=all')
+  expect(dashboardTarget(params, { status: 'all' })).toBe('/community/movie-nights?view=nights&status=all')
 })
 it('keeps future RSVP, voting and finalization interfaces absent from management routes', async () => {
   const client = setup()

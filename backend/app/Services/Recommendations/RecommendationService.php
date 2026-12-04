@@ -63,7 +63,7 @@ class RecommendationService
         $stage = microtime(true);
         $sections = [];
         $used = [];
-        $add = function (string $id, string $title, ?string $explanation, array $rows, int $limit = 6) use (&$sections, &$used): void {
+        $add = function (string $id, string $title, ?string $explanation, array $rows) use (&$sections, &$used): void {
             if (! $rows) {
                 return;
             }
@@ -71,14 +71,14 @@ class RecommendationService
             if (count($fresh) >= min(3, count($rows))) {
                 $rows = $fresh;
             }
-            $movies = array_column(array_slice($rows, 0, $limit), 'movie');
+            $movies = array_column(array_slice($rows, 0, 12), 'movie');
             foreach ($movies as $movie) {
                 $used[$movie['tmdb_id']] = true;
             }
             $sections[] = compact('id', 'title', 'explanation', 'movies');
         };
         $personalized = (bool) array_filter($ranked, fn ($row) => ($row['components']['G'] ?? 0) > 0 || ($row['components']['C'] ?? 0) > 0 || ($row['components']['P'] ?? 0) > 0);
-        $add('top', $personalized ? 'Top Picks for You' : 'Worth discovering', $personalized ? 'Selected from your movie interests.' : 'Popular, well-rated films to start exploring. Rate and save films to shape your picks.', $ranked, 18);
+        $add('top', $personalized ? 'Top Picks for You' : 'Worth discovering', $personalized ? 'Selected from your movie interests.' : 'Popular, well-rated films to start exploring. Rate and save films to shape your picks.', $ranked);
         foreach ($cached['sources'] as $source) {
             $id = $source['id'];
             $kind = $source['kind'];

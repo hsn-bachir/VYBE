@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/Button'
 import { useAccess } from '../hooks/useAccess'
 import { useLogout } from '../hooks/useAuth'
 import axios from 'axios'
-import { accessDestination, canEnterAdmin } from './access'
+import { accessDestination, canEnterAdmin, postAuthPath } from './access'
 
 export function AuthStatus({ children, allowPending = false }: { children: React.ReactNode; allowPending?: boolean }) {
   const auth = useAuth()
@@ -54,7 +54,8 @@ export function RequireAdministrator() {
 
 export function GuestOnly() {
   const auth = useAuth()
-  return <AuthStatus>{auth.data ? <Navigate to={auth.data.email_verified_at ? '/' : '/verify-email'} replace /> : <Outlet />}</AuthStatus>
+  const location = useLocation()
+  return <AuthStatus>{auth.data ? <Navigate to={auth.data.email_verified_at ? postAuthPath(location.state?.from) : '/verify-email'} replace /> : <Outlet />}</AuthStatus>
 }
 
 export function PublicOrVerified() {

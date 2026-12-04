@@ -26,9 +26,35 @@ $stopSignal = $null
 function Read-Runtime([string]$Path, [string]$Service) {
     if (-not (Test-Path (Join-Path $Path '.env'))) { throw "$Service needs a local .env. See docs/development/setup.md." }
     if (-not (Test-Path (Join-Path $Path 'vendor/autoload.php'))) { throw "$Service needs composer install." }
-    $json = & $php (Join-Path $root 'scripts/local-runtime.php') $Path $Service
-    if ($LASTEXITCODE -ne 0) { throw "$Service configuration could not be loaded." }
-    $json | ConvertFrom-Json
+    # Bound the complete probe, including remote PostgreSQL and Redis I/O.
+    $stdout = [IO.Path]::GetTempFileName()
+    $stderr = [IO.Path]::GetTempFileName()
+    $process = $null
+    try {
+        $helper = Join-Path $root 'scripts/local-runtime.php'
+        $arguments = '"{0}" "{1}" {2}' -f $helper, $Path, $Service
+        $process = Start-Process -FilePath $php -ArgumentList $arguments `
+            -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        $null = $process.Handle
+        if (-not $process.WaitForExit(45000)) {
+            $process.Kill()
+            $process.WaitForExit()
+            throw "$Service runtime preflight timed out. Check the configured database and Redis connectivity."
+        }
+        if ($process.ExitCode -ne 0) {
+            Write-Warning "$Service runtime probe exited with code $($process.ExitCode)."
+            $detail = Get-Content -LiteralPath $stderr -Raw
+            if ($detail -and $detail.Trim() -eq 'Unable to read Laravel runtime configuration. Check Composer dependencies and local configuration.') {
+                Write-Warning $detail.Trim()
+            }
+            throw "$Service runtime probe failed. Run the PHP helper directly to diagnose startup."
+        }
+        Get-Content -LiteralPath $stdout -Raw | ConvertFrom-Json
+    } finally {
+        if ($null -ne $process) { $process.Dispose() }
+        Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    }
 }
 
 function Local-Origin([string]$Value, [string]$Name) {
@@ -95,7 +121,7 @@ console.log(JSON.stringify({
 if ((Local-Origin $browser.api 'VITE_API_URL') -ne $coreUrl) { throw 'VITE_API_URL must match Core APP_URL.' }
 if ($browser.firebase -ne $core.firebase) { throw 'Core and Vite authentication modes must match.' }
 
-Write-Host "Core database: $($core.database). Catalog database: $($catalog.database)."
+Write-Host "Core database: $($core.database) ($($core.databaseLocation)). Catalog database: $($catalog.database) ($($catalog.databaseLocation))."
 Write-Host "Core cache/session: $($core.cache)/$($core.session). Redis: $($core.redis)."
 Write-Host "Catalog cache: $($catalog.cache). Redis: $($catalog.redis)."
 if ($core.redis -notin @('ready', 'disabled') -or $catalog.redis -notin @('ready', 'disabled')) {
@@ -110,10 +136,10 @@ Write-Host "Open-Meteo: enabled on request. Geoapify: $(if ($core.cinemasReady) 
 $runReverb = $core.realtimeReady -and $core.reverbCommand -and $browser.reverb -and $core.jobsReady -and
     $core.broadcastConnection -eq 'database' -and $core.broadcastQueue -match '^[A-Za-z0-9_-]+$' -and $core.broadcastQueue -ne 'sentiment'
 $runSentiment = $core.sentimentReady -and $core.jobsReady
-Write-Host "Reverb/broadcasts: $(if ($runReverb) {'configured'} elseif ($core.realtimeEnabled -and !$core.reverbCommand) {'unavailable: run composer install or php artisan package:discover in Core'} elseif ($core.realtimeEnabled) {'unavailable: check Reverb, Echo and local database queue configuration'} else {'disabled'})."
-Write-Host "Sentiment worker: $(if ($runSentiment) {'configured'} elseif ($core.sentimentReady) {'unavailable: local jobs table required'} else {'disabled: incomplete Azure configuration'})."
+Write-Host "Reverb/broadcasts: $(if ($runReverb) {'configured'} elseif ($core.realtimeEnabled -and !$core.reverbCommand) {'unavailable: run composer install or php artisan package:discover in Core'} elseif ($core.realtimeEnabled) {'unavailable: check Reverb, Echo and database queue configuration'} else {'disabled'})."
+Write-Host "Sentiment worker: $(if ($runSentiment) {'configured'} elseif ($core.sentimentReady) {'unavailable: configured database jobs table required'} else {'disabled: incomplete Azure configuration'})."
 if (-not $core.keyReady -or -not $catalog.keyReady) { throw 'Both Laravel services need APP_KEY.' }
-if ($core.database -ne 'ready' -or $catalog.database -ne 'ready') { throw 'Start and migrate the two local databases before launching.' }
+if ($core.database -ne 'ready' -or $catalog.database -ne 'ready') { throw 'Database preflight failed. Check connectivity and pending migrations for the configured Core and Catalog databases.' }
 
 $mutex = [Threading.Mutex]::new($false, "VYBE-local-$workspaceId")
 $locked = $false

@@ -11,25 +11,18 @@ export function MovieNavigation({
   const nav = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
 
-  const section = pathname === "/concierge" ? "concierge" : pathname === "/activity"
-    ? "activity"
-    : pathname === "/"
-      ? "home"
-      : pathname === "/for-you"
-        ? "for-you"
-        : pathname === "/cinemas"
-          ? "cinemas"
-          : pathname.startsWith("/library")
-            ? "library"
-            : pathname === "/collections" || pathname.startsWith("/collections/")
-              ? "collections"
-              : pathname === "/movie-nights" ||
-                  pathname.startsWith("/movie-nights/")
-                ? "movie-nights"
-                : pathname.startsWith("/discover") ||
-                    pathname.startsWith("/movies/")
-                  ? "discover"
-                  : null;
+  const section = pathname === "/" ? "home"
+    : pathname.startsWith("/discover") || pathname.startsWith("/movies/") || pathname === "/cinemas" ? "discover"
+    : pathname === "/for-you" ? "for-you"
+    : /^\/(community|activity|collections|movie-nights|users)(\/|$)/.test(pathname) ? "community"
+    : pathname.startsWith("/library") ? "library" : null;
+  const links = [
+    { id: "home", to: "/", label: "Home" },
+    { id: "discover", to: "/discover", label: "Discover" },
+    ...(showLibrary ? [{ id: "for-you", to: "/for-you", label: "For You" }] : []),
+    { id: "community", to: "/community", label: "Community" },
+    ...(showLibrary ? [{ id: "library", to: "/library", label: "Library" }] : []),
+  ];
   const position = useCallback((snap = false) => {
     const bar = nav.current;
     const line = indicator.current;
@@ -75,74 +68,8 @@ export function MovieNavigation({
     <nav ref={nav} className="discovery-nav" aria-label="Movie navigation">
       <span ref={indicator} className="nav-indicator" aria-hidden="true" />
 
-      <Link to="/" aria-current={section === "home" ? "page" : undefined}>
-        Home
-      </Link>
-
-      <Link
-        to="/discover"
-        aria-current={section === "discover" ? "page" : undefined}
-      >
-        Discover
-      </Link>
-
-      <Link
-        to="/collections"
-        aria-current={section === "collections" ? "page" : undefined}
-      >
-        Collections
-      </Link>
-
-      {showLibrary && (
-        <Link
-          to="/activity"
-          aria-current={section === "activity" ? "page" : undefined}
-        >
-          Activity
-        </Link>
-      )}
-
-      {showLibrary && (
-        <Link
-          to="/for-you"
-          aria-current={section === "for-you" ? "page" : undefined}
-        >
-          For You
-        </Link>
-      )}
-
-      {showLibrary && (
-        <Link to="/concierge" aria-current={section === "concierge" ? "page" : undefined}>
-          AI Concierge
-        </Link>
-      )}
-
-      {showLibrary && (
-        <Link
-          to="/cinemas"
-          aria-current={section === "cinemas" ? "page" : undefined}
-        >
-          Cinemas
-        </Link>
-      )}
-
-      {showLibrary && (
-        <Link
-          to="/library"
-          aria-current={section === "library" ? "page" : undefined}
-        >
-          Library
-        </Link>
-      )}
-
-      {showLibrary && (
-        <Link
-          to="/movie-nights"
-          aria-current={section === "movie-nights" ? "page" : undefined}
-        >
-          Movie Nights
-        </Link>
-      )}
+      {links.map(link => <Link key={link.id} to={link.to}
+        aria-current={section === link.id ? "page" : undefined}>{link.label}</Link>)}
     </nav>
   );
 }

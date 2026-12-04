@@ -1,15 +1,8 @@
-.nearby-cinemas-page{padding-block:3rem 5rem;min-width:0}
-.cinema-intro{max-width:45rem;margin-bottom:2rem}
-.cinema-intro h1{font-size:clamp(2.7rem,6vw,5rem);line-height:1.05;margin:.5rem 0 1rem}
+.nearby-cinemas-page{padding-block:.25rem 2rem;min-width:0}
+.cinema-intro{max-width:45rem;margin-bottom:1.25rem}
 .cinema-intro>p:last-child,.cinema-results .section-heading p:not(.eyebrow){color:var(--color-muted)}
-.cinema-search{display:flex;align-items:end;flex-wrap:wrap;gap:1rem;max-width:42rem;margin-bottom:1.5rem}
-.cinema-search .field{flex:1 1 17rem;min-width:0}
-.cinema-city-results{margin:1rem 0 2.5rem}
-.cinema-city-results ul{list-style:none;display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0 0;padding:0}
-.cinema-city-results button{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-foreground);padding:.7rem 1rem;cursor:pointer}
-.cinema-city-results button:hover,.cinema-city-results button:focus-visible{border-color:var(--color-primary);outline-color:var(--color-primary)}
-.cinema-results{margin-top:3rem}
-.cinema-results-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1fr);align-items:start;gap:2rem;margin-top:1.5rem}
+.cinema-results{margin-top:1.45rem}
+.cinema-results-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.15fr);align-items:start;gap:1.15rem;margin-top:1rem}
 .cinema-list-column{min-width:0}
 .cinema-list{list-style:none;margin:0;padding:0;display:grid;gap:.75rem;min-width:0}
 .cinema-list li{min-width:0}
@@ -21,7 +14,6 @@
 .cinema-card-copy strong{font-size:1.1rem;overflow-wrap:anywhere}
 .cinema-card-copy span{color:var(--color-muted);font-size:.85rem;overflow-wrap:anywhere}
 .cinema-card-action{margin-left:auto;white-space:nowrap;color:var(--color-primary);font-size:.75rem;padding-top:.25rem}
-.cinema-number{color:var(--color-primary);font-size:.8rem;font-weight:700;padding-top:.2rem}
 .cinema-selected-details{margin:.5rem 0 0;padding:1rem 1.2rem;border:1px solid var(--color-primary);border-radius:10px;background:var(--color-surface)}
 .cinema-selected-details h3{margin:.35rem 0 .75rem;font-size:1.3rem;overflow-wrap:anywhere}
 .cinema-selected-details>p:not(.eyebrow){margin:.4rem 0;color:var(--color-muted);overflow-wrap:anywhere}
@@ -34,4 +26,4 @@
 .cinema-credits{color:var(--color-muted);font-size:.78rem;line-height:1.6;margin-top:1rem}
 .cinema-credits a{color:var(--color-primary);text-decoration:underline}
 @media(max-width:800px){.cinema-results-grid{grid-template-columns:1fr}.cinema-map{max-width:800px}}
-@media(max-width:600px){.nearby-cinemas-page{padding-block:2rem}.cinema-intro{margin-bottom:1.5rem}.cinema-results{margin-top:2rem}.cinema-card{flex-wrap:wrap;gap:.5rem}.cinema-card-copy{flex:1 1 70%}.cinema-card-action{margin-left:1.5rem}.cinema-external-actions .button{flex:1 1 100%}}
+@media(max-width:600px){.nearby-cinemas-page{padding-block:0 1rem}.cinema-results{margin-top:1.25rem}.cinema-card{flex-wrap:wrap;gap:.5rem}.cinema-card-copy{flex:1 1 70%}.cinema-card-action{margin-left:1.5rem}.cinema-external-actions .button{flex:1 1 100%}}

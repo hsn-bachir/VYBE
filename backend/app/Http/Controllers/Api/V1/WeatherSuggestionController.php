@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\LocationRequest;
 use App\Http\Requests\Weather\CitySearchRequest;
-use App\Http\Requests\Weather\WeatherSuggestionsRequest;
 use App\Integrations\Weather\OpenMeteoClient;
 use App\Services\Recommendations\WeatherSuggestionService;
 use Illuminate\Http\JsonResponse;
@@ -16,11 +16,13 @@ class WeatherSuggestionController
             array_flip(['id', 'name', 'country', 'region', 'label'])), $weather->cities($request->validated('query')))]);
     }
 
-    public function suggestions(WeatherSuggestionsRequest $request, WeatherSuggestionService $service): JsonResponse
+    public function suggestions(LocationRequest $request, OpenMeteoClient $weather, WeatherSuggestionService $service): JsonResponse
     {
-        $result = $service->suggestions($request->user(), (int) $request->validated('city_id'));
+        $location = $request->resolveLocation($weather);
+        if ($location === null) {
+            return response()->json(['message' => 'City not found.', 'code' => 'CITY_NOT_FOUND'], 404);
+        }
 
-        return $result === null ? response()->json(['message' => 'City not found.', 'code' => 'CITY_NOT_FOUND'], 404)
-            : response()->json($result);
+        return response()->json($service->suggestions($request->user(), $location));
     }
 }

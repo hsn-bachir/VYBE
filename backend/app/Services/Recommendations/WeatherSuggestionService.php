@@ -11,12 +11,8 @@ class WeatherSuggestionService
     public function __construct(private OpenMeteoClient $weather, private WeatherEditorial $editorial,
         private MovieCatalogClient $catalog, private PreferenceService $preferences) {}
 
-    public function suggestions(User $user, int $cityId): ?array
+    public function suggestions(User $user, array $city): array
     {
-        $city = $this->weather->cityById($cityId);
-        if ($city === null) {
-            return null;
-        }
         $current = $this->weather->current($city);
         $editorial = $this->editorial->forCode($current['code']);
         $listing = $this->catalog->discover(['category' => 'popular', 'page' => 1,

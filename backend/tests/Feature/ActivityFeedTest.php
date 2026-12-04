@@ -23,6 +23,8 @@ class ActivityFeedTest extends TestCase
 
     private const FEED = '/api/v1/me/activity';
 
+    private const EVERYONE = '/api/v1/community/activity';
+
     private array $batches = [];
 
     protected function setUp(): void
@@ -122,6 +124,46 @@ class ActivityFeedTest extends TestCase
         $this->get(self::FEED)->assertJsonPath('data.0.id', $activity['id']);
         $this->activityFixture($viewer, 'rating', 551);
         $this->get(self::FEED)->assertJsonCount(1, 'data');
+    }
+
+    public function test_everyone_pages_across_eligible_actors_and_rejects_following_cursors(): void
+    {
+        $review = $this->activityFixture($this->actor(), 'review');
+        $rating = $this->activityFixture($this->actor(), 'rating');
+        $actor = $this->actor();
+        $this->activityFixture($actor, 'review')['source']->forceFill(['visibility' => 'hidden'])->save();
+        $this->activityFixture($actor, 'collection')['source']->update(['visibility' => 'private']);
+        $this->activityFixture($actor, 'rating', 551);
+        DB::table('user_activity_settings')->where('user_id', $actor->id)->update(['share_ratings' => false]);
+        $unverified = $this->actor();
+        $this->activityFixture($unverified, 'rating');
+        $unverified->forceFill(['email_verified_at' => null])->save();
+        $banned = $this->actor();
+        $this->activityFixture($banned, 'collection');
+        $banned->forceFill(['account_status' => User::STATUS_BANNED])->save();
+
+        $page = $this->get(self::EVERYONE.'?per_page=1')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $rating['id']);
+        $cursor = $page->json('meta.next_cursor');
+        $this->get(self::EVERYONE.'?per_page=1&cursor='.$cursor)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $review['id'])->assertJsonPath('meta.next_cursor', null);
+        $this->get(self::EVERYONE.'?kind=review')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $review['id']);
+        $this->get(self::EVERYONE.'?kind=watched')->assertUnprocessable();
+        $this->get(self::EVERYONE.'?cursor='.ActivityCursor::encode($rating['id']))->assertUnprocessable();
+        $this->actingAs(User::factory()->create(), 'web')->get(self::FEED.'?cursor='.$cursor)->assertUnprocessable();
+        $this->get(self::FEED)->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_everyone_rechecks_withdrawn_rows_after_a_single_catalog_batch(): void
+    {
+        $actor = $this->actor();
+        $this->activityFixture($actor, 'review');
+        $rating = $this->activityFixture($this->actor(), 'rating', 603);
+        $this->catalog(fn () => DB::table('user_activity_settings')->where('user_id', $actor->id)->update(['share_reviews' => false]));
+
+        $this->get(self::EVERYONE)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $rating['id']);
+        $this->assertCount(1, $this->batches);
+        $this->assertEqualsCanonicalizing([550, 603], $this->batches[0]);
     }
 
     public function test_exact_discriminated_projection_and_effective_spoilers_are_public_even_for_owner(): void

@@ -198,11 +198,11 @@ it('registers public discovery outside RequireAuth and exposes navigation to gue
   expect(guards).toContain(PublicOrVerified)
   expect(guards).not.toContain(RequireAuth)
   for (const authenticated of [false, true]) {
-    for (const path of ['/collections', '/collections/4']) {
+    for (const path of ['/community/collections', '/collections', '/collections/4']) {
       const html = render(cache(authenticated), path, <MovieNavigation showLibrary={authenticated} />)
-      const link = html.match(/<a[^>]*href="\/collections"[^>]*>/)?.[0]
+      const link = html.match(/<a[^>]*href="\/community"[^>]*>/)?.[0]
       expect(link).toContain('aria-current="page"')
-      expect(html).toContain('Collections')
+      expect(html).toContain('Community')
     }
   }
 })

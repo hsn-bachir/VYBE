@@ -61,11 +61,15 @@ function probeRedis(bool $core): array
 }
 
 // Read effective Laravel configuration without printing credentials.
-// Only check database readiness for local endpoints.
+// Probe the configured database, whether local or hosted. Never migrate or seed here.
+// The launcher enforces a wall-clock timeout for the entire probe process.
 $root = $argv[1] ?? '';
 $core = ($argv[2] ?? '') === 'core';
 
 try {
+    if (getenv('PGCONNECT_TIMEOUT') === false || getenv('PGCONNECT_TIMEOUT') === '') {
+        putenv('PGCONNECT_TIMEOUT=8');
+    }
     require $root.'/vendor/autoload.php';
     $app = require $root.'/bootstrap/app.php';
     $app->make(Kernel::class)->bootstrap();
@@ -74,18 +78,24 @@ try {
     $db = $connection->getConfig();
     $hosts = array_merge((array) ($db['host'] ?? []), (array) ($db['read']['host'] ?? []), (array) ($db['write']['host'] ?? []));
     $local = $db['driver'] === 'sqlite' || ($hosts !== [] && array_diff($hosts, ['localhost', '127.0.0.1', '::1']) === []);
-    $database = 'remote (not probed)';
+    $database = 'unavailable';
     $jobs = false;
-    if ($local) {
+    try {
+        $connection->selectOne('SELECT 1', [], false);
+        $schema = $connection->getSchemaBuilder();
+        $tables = $core ? ['users', 'reviews', 'review_sentiments', 'discussion_rooms'] : ['movies'];
+        $database = collect($tables)->every(fn ($table) => $schema->hasTable($table)) ? 'ready' : 'migrations needed';
+    } catch (Throwable) {
+        $database = 'unavailable';
+    }
+
+    if ($core && $database === 'ready') {
         try {
-            $schema = $connection->getSchemaBuilder();
-            $tables = $core ? ['users', 'reviews', 'review_sentiments', 'discussion_rooms'] : ['movies'];
-            $database = collect($tables)->every(fn ($table) => $schema->hasTable($table)) ? 'ready' : 'migrations needed';
             $queueDatabase = config('queue.connections.database.connection');
-            $jobs = $core && ($queueDatabase === null || $queueDatabase === config('database.default'))
-                && $schema->hasTable(config('queue.connections.database.table', 'jobs'));
+            $queueConnection = DB::connection($queueDatabase ?: null);
+            $jobs = $queueConnection->getSchemaBuilder()->hasTable(config('queue.connections.database.table', 'jobs'));
         } catch (Throwable) {
-            $database = 'unavailable';
+            $jobs = false;
         }
     }
 
@@ -93,6 +103,7 @@ try {
         'url' => config('app.url'),
         'keyReady' => filled(config('app.key')),
         'database' => $database,
+        'databaseLocation' => $local ? 'local' : 'remote',
         'providerReady' => filled(config($core ? 'movie_catalog.token' : 'catalog.tmdb_token')),
     ] + probeRedis($core);
     if ($core) {

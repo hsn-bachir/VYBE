@@ -18,5 +18,5 @@ export function dashboardTarget(params: URLSearchParams, change: { view?: Dashbo
   for (const [key, value] of Object.entries(change)) next.set(key, String(value))
   if (change.view !== undefined || change.status !== undefined) next.delete('page')
   if (next.get('page') === '1') next.delete('page')
-  return `/movie-nights${next.size ? `?${next}` : ''}`
+  return `/community/movie-nights${next.size ? `?${next}` : ''}`
 }

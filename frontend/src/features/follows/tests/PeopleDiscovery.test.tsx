@@ -72,7 +72,7 @@ it('normalizes submitted search, resets people pagination and preserves inactive
 it('keeps view history state independent and mounts only the selected query family', () => {
   const client = cache()
   client.setQueryData(peopleKeys.page(5, null, 1), page())
-  const html = render(client, <FollowingActivityPage />)
+  const html = render(client, <FollowingActivityPage people />, '/community/people')
   expect(html).toContain('Username starts with'); expect(html).not.toContain('Activity categories')
   expect(client.getQueryCache().findAll({ queryKey: ['me', 5, 'activity'] })).toHaveLength(0)
   const next = activityViewParams(new URLSearchParams('view=people&q=film&people_page=2&kind=rating&cursor=opaque'), 'following')

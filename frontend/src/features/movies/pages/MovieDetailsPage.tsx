@@ -15,6 +15,7 @@ import { MovieGrid } from '../components/MovieGrid'
 import { MovieDetailsSkeleton } from '../components/MovieDetailsSkeleton'
 import { MovieRating } from '../components/MovieRating'
 import { ReleaseCalendarAction } from '../components/ReleaseCalendarAction'
+import { isFutureReleaseDate } from '../api/releaseCalendar'
 import { MovieState } from '../components/MovieState'
 import { useMovieDetails, useMovieExperience, validMovieId } from '../hooks/useMovies'
 import { trailerEmbed } from '../lib/trailer'
@@ -32,7 +33,7 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
   const data = experience.data?.data
   const trailer = data?.trailer && trailerEmbed(data.trailer) ? data.trailer : null
   return <article className="cinematic-detail">
-    <Link className="cinematic-back text-link" to={back} state={{ restoreHome: back === '/' }}>← {back.startsWith('/activity') ? 'Back to activity' : back.startsWith('/users/') ? 'Back to profile' : back.startsWith('/collections/') ? 'Back to collection' : back.startsWith('/library') ? 'Back to library' : 'Back to discovery'}</Link>
+    <Link className="cinematic-back text-link" to={back} state={{ restoreHome: back === '/' }}>← {back.startsWith('/activity') || back.startsWith('/community/') ? 'Back to activity' : back.startsWith('/for-you') ? 'Back to For You' : back.startsWith('/discover/weather') ? 'Back to Weather Picks' : back.startsWith('/users/') ? 'Back to profile' : back.startsWith('/collections/') ? 'Back to collection' : back.startsWith('/library') ? 'Back to library' : 'Back to discovery'}</Link>
     <section className="cinematic-hero" aria-labelledby="movie-title">
       <div className="cinematic-backdrop" aria-hidden="true"><MovieImage path={movie.backdrop_path} title={movie.title} variant="backdrop" eager /></div>
       <div className="cinematic-hero-content">
@@ -44,6 +45,7 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
           {trailer && <Button className="trailer-cta" onClick={() => setPlaying(true)}><span aria-hidden="true">▶</span> Watch {trailer.type === 'Teaser' ? 'Teaser' : 'Trailer'}</Button>}
           <LibraryActions id={movie.tmdb_id} title={movie.title} />
           <ReleaseCalendarAction movie={movie} />
+          {isFutureReleaseDate(movie.release_date) && <Link className="text-link" to="/discover/cinemas">Find Nearby Cinemas ↗</Link>}
         </div>
       </div>
     </section>
@@ -82,8 +84,8 @@ export function MovieDetailsPage() {
   const result = useMovieDetails(tmdbId)
   const from: unknown = location.state?.from
   const collectionReturn = typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/collections\/[1-9][0-9]*(?:\?.*)?$/.test(from)
-  const activityReturn = typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/(?:activity|users\/[1-9][0-9]*)(?:\?.*)?$/.test(from)
-  const back = typeof from === 'string' && (activityReturn || collectionReturn || /^\/(?:discover(?:\?|$)|library\/(?:watchlist|watched)(?:\?|$)|\?|$)/.test(from)) ? from : '/discover'
+  const activityReturn = typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/(?:activity|community\/(?:activity|feed(?:\/following)?)|users\/[1-9][0-9]*)(?:\?.*)?$/.test(from)
+  const back = typeof from === 'string' && (activityReturn || collectionReturn || /^\/(?:(?:discover(?:\/weather)?|for-you)(?:\?|$)|library\/(?:watchlist|watched)(?:\?|$)|\?|$)/.test(from)) ? from : '/discover'
   if (!validMovieId(tmdbId)) return <MovieState title="This film is out of frame."><Link to="/discover">Back to discovery</Link></MovieState>
   if (result.isPending) return <MovieDetailsSkeleton />
   if (result.isError && !result.data) {

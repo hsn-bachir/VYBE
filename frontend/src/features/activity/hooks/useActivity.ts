@@ -8,9 +8,10 @@ import { useLibraryAccessError } from '../../library/hooks/useLibrary'
 import axios from 'axios'
 
 const policy = { staleTime: 0, gcTime: 0, retry: false, retryOnMount: false, refetchOnMount: 'always', refetchOnWindowFocus: true, refetchOnReconnect: false } as const
-export const activityOptions = (owner: number, subject: number | null, cursor: string | null, kind: ActivityKind | null = null) => queryOptions({ ...policy,
-  queryKey: subject === null ? activityKeys.following(owner, cursor, kind) : activityKeys.public(subject, cursor, kind),
-  queryFn: ({ signal }) => readActivity(subject, cursor, signal, kind), enabled: (subject === null ? owner > 0 : subject > 0) && validActivityCursor(cursor) && validActivityKind(kind),
+export const activityOptions = (owner: number, subject: number | null, cursor: string | null, kind: ActivityKind | null = null, everyone = false) => queryOptions({ ...policy,
+  queryKey: everyone ? activityKeys.everyone(cursor, kind) : subject === null ? activityKeys.following(owner, cursor, kind) : activityKeys.public(subject, cursor, kind),
+  queryFn: ({ signal }) => readActivity(subject, cursor, signal, kind, everyone),
+  enabled: (everyone || (subject === null ? owner > 0 : subject > 0)) && validActivityCursor(cursor, everyone) && validActivityKind(kind),
 })
 export const privacyOptions = (owner: number) => queryOptions({ ...policy, queryKey: activityKeys.privacy(owner), queryFn: ({ signal }) => readActivityPrivacy(signal), enabled: owner > 0 })
 export interface PrivacyChange { field: SharingField; value: boolean; session: User }

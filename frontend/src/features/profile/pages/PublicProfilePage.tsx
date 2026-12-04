@@ -13,7 +13,7 @@ import { PublicProfileReviews } from '../../reviews/components/PublicProfileRevi
 
 function publicProfileReturnPath(state: unknown): string {
   const from = state && typeof state === 'object' && 'publicProfileFrom' in state ? state.publicProfileFrom : null
-  return typeof from === 'string' && !/[\r\n\\]/.test(from) && /^(?:\/movies\/[1-9][0-9]*|\/activity)(?:[?#].*)?$/.test(from) ? from : '/discover'
+  return typeof from === 'string' && !/[\r\n\\]/.test(from) && /^(?:\/movies\/[1-9][0-9]*|\/activity|\/community\/(?:activity|feed(?:\/following)?|people))(?:[?#].*)?$/.test(from) ? from : '/discover'
 }
 
 function PublicIdentity({ id }: { id: number }) {
@@ -43,7 +43,7 @@ export default function PublicProfilePage() {
   const location = useLocation()
   const back = publicProfileReturnPath(location.state)
   return <div className="public-profile-page">
-    <Link className="public-profile-back text-link" to={back}>← {back === '/discover' ? 'Back to Discover' : back.startsWith('/activity') ? 'Back to activity' : 'Back to movie'}</Link>
+    <Link className="public-profile-back text-link" to={back}>← {back === '/discover' ? 'Back to Discover' : back.startsWith('/community/people') ? 'Back to People' : back.startsWith('/movies/') ? 'Back to movie' : 'Back to activity'}</Link>
     {id === null ? <section className="public-profile-state" role="alert"><p className="eyebrow">Public profile</p><h1>Invalid profile link</h1><p>Check the profile link and try another page.</p></section>
       : <PublicIdentity key={id} id={id} />}
   </div>

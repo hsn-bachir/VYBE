@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Requests\Places\NearbyCinemasRequest;
+use App\Http\Requests\LocationRequest;
 use App\Integrations\Places\GeoapifyClient;
 use App\Integrations\Weather\OpenMeteoClient;
 use Illuminate\Http\JsonResponse;
@@ -10,9 +10,9 @@ use Illuminate\Http\Response;
 
 class NearbyCinemaController
 {
-    public function index(NearbyCinemasRequest $request, OpenMeteoClient $cities, GeoapifyClient $places): JsonResponse
+    public function index(LocationRequest $request, OpenMeteoClient $cities, GeoapifyClient $places): JsonResponse
     {
-        $city = $cities->cityById((int) $request->validated('city_id'));
+        $city = $request->resolveLocation($cities);
         if ($city === null) {
             return response()->json(['message' => 'City not found.', 'code' => 'CITY_NOT_FOUND'], 404);
         }
@@ -26,9 +26,9 @@ class NearbyCinemaController
         ]]);
     }
 
-    public function map(NearbyCinemasRequest $request, OpenMeteoClient $cities, GeoapifyClient $places): Response|JsonResponse
+    public function map(LocationRequest $request, OpenMeteoClient $cities, GeoapifyClient $places): Response|JsonResponse
     {
-        $city = $cities->cityById((int) $request->validated('city_id'));
+        $city = $request->resolveLocation($cities);
         if ($city === null) {
             return response()->json(['message' => 'City not found.', 'code' => 'CITY_NOT_FOUND'], 404);
         }
