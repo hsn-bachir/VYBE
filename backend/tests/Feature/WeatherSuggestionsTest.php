@@ -16,6 +16,10 @@ class WeatherSuggestionsTest extends TestCase
     {
         parent::setUp();
         config(['movie_catalog.url' => 'http://catalog.test', 'movie_catalog.token' => 'test-only']);
+        if (config('cache.default') === 'redis') {
+            // Fixed city IDs must not reuse provider results from another test.
+            config(['cache.prefix' => config('cache.prefix').':weather-test:'.bin2hex(random_bytes(8)).':']);
+        }
         Http::preventStrayRequests();
     }
 

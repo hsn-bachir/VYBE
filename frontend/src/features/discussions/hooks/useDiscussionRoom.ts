@@ -92,21 +92,26 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
 
   useEffect(() => {
     const incoming = history.data?.pages.slice().reverse().flatMap(page => page.data) ?? []
-    if (!incoming.length) return
+    if (accessLostRef.current || !incoming.length) return
     setMessages(current => mergeDiscussionMessages(current, incoming))
   }, [history.data])
   useEffect(() => { messagesRef.current = messages }, [messages])
-  useEffect(() => { if (roomQuery.data) setRoomOverride(roomQuery.data) }, [roomQuery.data])
+  useEffect(() => { if (!accessLostRef.current && roomQuery.data) setRoomOverride(roomQuery.data) }, [roomQuery.data])
 
   const catchUp = useCallback(async () => {
-    if (!roomId) return
+    if (!roomId || accessLostRef.current) return
     try {
       const currentRoom = await discussionRoom(roomId)
+      if (accessLostRef.current) return
       setRoomOverride(currentRoom)
       let cursor = latestConfirmedMessageId(messagesRef.current)
-      if (cursor === null) return
+      if (cursor === null) {
+        await refetchHistory()
+        return
+      }
       for (let pageNumber = 0; pageNumber < 20; pageNumber += 1) {
         const page = await discussionHistory(roomId, { afterId: cursor, limit: 50 })
+        if (accessLostRef.current) return
         setMessages(current => mergeDiscussionMessages(current, page.data))
         const next = page.meta.latest_id
         if (!page.meta.has_more || next === null || next <= cursor) break
@@ -115,7 +120,7 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
     } catch (error) {
       if (!revokeIfAccessLost(error, true)) setConnection('unavailable')
     }
-  }, [revokeIfAccessLost, roomId])
+  }, [refetchHistory, revokeIfAccessLost, roomId])
 
   useEffect(() => {
     if (history.error) revokeIfAccessLost(history.error, true)
@@ -147,7 +152,7 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
     void subscribeToDiscussion(realtimeChannel, {
       onState: state => { if (!disposed) setConnection(state) },
       onMessage: message => {
-        if (disposed) return
+        if (disposed || accessLostRef.current) return
         setMessages(current => mergeDiscussionMessages(current, [message]))
         setLiveMessage(current => current?.id === message.id ? current : message)
       },
@@ -185,6 +190,7 @@ export function useDiscussionRoom(tmdbId: number, owner: DiscussionAuthor, onAcc
       setMessages(current => upsertOptimistic(current, optimisticMessage(room!.id, owner, attempt.body, attempt.nonce)))
     },
     onSuccess: (response, attempt) => {
+      if (accessLostRef.current) return
       setMessages(current => mergeDiscussionMessages(current, [response.data]))
       setFailedAttempt(current => current?.nonce === attempt.nonce ? null : current)
     },

@@ -8,7 +8,7 @@ import CommunityToneSection from '../components/CommunityToneSection'
 import { requestReviewAnalysis } from '../api/sentimentApi'
 
 const fingerprint = 'a'.repeat(64)
-const summary = { counts: { positive: 0, neutral: 0, negative: 0, uncertain: 0, unavailable: 1 }, coverage: { eligible: 1, analyzed: 0 } }
+const summary = { counts: null, coverage: { eligible: 1, analyzed: 0 } }
 function render(status: string = 'awaiting_consent', hasReview = true, previousAttemptUnverified = false, withSummary = true) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   client.setQueryData(authKey, { id: 7, email_verified_at: '2026-11-27T00:00:00Z' })

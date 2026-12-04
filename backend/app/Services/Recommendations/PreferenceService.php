@@ -7,6 +7,23 @@ use Illuminate\Support\Facades\DB;
 
 class PreferenceService
 {
+    /** Recheck only the bounded response candidates against current owner activity. */
+    public function excludedCandidates(User $user, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $ratings = $user->movieRatings()->whereIn('tmdb_id', $ids)->select('tmdb_id')->toBase();
+        $watchlist = $user->watchlistEntries()->whereIn('tmdb_id', $ids)->select('tmdb_id')->toBase();
+        $watched = $user->watchedMovies()->whereIn('tmdb_id', $ids)->select('tmdb_id')->toBase();
+        $saved = DB::table('collection_movies')->join('collections', 'collections.id', '=', 'collection_movies.collection_id')
+            ->where('collections.user_id', $user->id)->whereIn('collection_movies.tmdb_id', $ids)
+            ->select('collection_movies.tmdb_id');
+
+        return array_fill_keys($ratings->union($watchlist)->union($watched)->union($saved)->pluck('tmdb_id')->all(), true);
+    }
+
     public function activity(User $user): array
     {
         $ratings = $user->movieRatings()->orderBy('tmdb_id')->pluck('rating', 'tmdb_id')->all();
@@ -22,7 +39,7 @@ class PreferenceService
         $watchedSet = array_fill_keys($watched, true);
         $excluded = array_values(array_unique([...array_keys($ratings), ...$watchlist, ...$watched, ...array_column($saved, 'tmdb_id')]));
         sort($excluded);
-        $signals = [];
+        $priority = [];
         foreach ($excluded as $id) {
             $rating = $ratings[$id] ?? null;
             // Explicit negative/neutral ratings override implicit signals. Positive overlap is capped.
@@ -31,12 +48,24 @@ class PreferenceService
                 $weight = max($weight, isset($favoriteSet[$id]) ? .9 : (isset($watchlistSet[$id]) ? .2 : (isset($watchedSet[$id]) ? .05 : 0)));
             }
             if ($weight != 0) {
-                $signals[$id] = $weight;
+                // IDs are already sorted. Keep the first 50 per weight tier;
+                // later ties can never enter the final top 50.
+                $tier = (int) round(abs($weight) * 100);
+                if (count($priority[$tier] ?? []) < 50) {
+                    $priority[$tier][$id] = $weight;
+                }
             }
         }
-        uksort($signals, fn ($a, $b) => [abs($signals[$b]), $a] <=> [abs($signals[$a]), $b]);
+        krsort($priority, SORT_NUMERIC);
+        $signals = [];
+        foreach ($priority as $tier) {
+            $signals += array_slice($tier, 0, 50 - count($signals), true);
+            if (count($signals) === 50) {
+                break;
+            }
+        }
 
-        return ['signals' => array_slice($signals, 0, 50, true), 'watchlist' => $watchlist, 'excluded' => $excluded,
+        return ['signals' => $signals, 'watchlist' => $watchlist, 'excluded' => $excluded,
             'revision' => hash('sha256', json_encode([$ratings, $watchlist, $watched, $saved]))];
     }
 

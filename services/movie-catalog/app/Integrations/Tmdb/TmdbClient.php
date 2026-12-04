@@ -74,7 +74,8 @@ class TmdbClient
     private function get(string $path, array $query, bool $detail = false): array
     {
         $token = config('catalog.tmdb_token');
-        if (! is_string($token) || trim($token) === '' || Cache::has('catalog:tmdb:retry-after')) {
+        $coordination = Cache::store(config('cache.coordination'));
+        if (! is_string($token) || trim($token) === '' || $coordination->has('catalog:tmdb:retry-after')) {
             throw new UpstreamUnavailable;
         }
 
@@ -103,7 +104,7 @@ class TmdbClient
                 // Defer rather than sleeping in a web worker or retrying before permission.
                 $header = $response->header('Retry-After');
                 $seconds = ctype_digit($header) ? (int) $header : max(0, (strtotime($header) ?: 0) - time());
-                Cache::put('catalog:tmdb:retry-after', true, max(1, $seconds ?: 30));
+                $coordination->put('catalog:tmdb:retry-after', true, max(1, $seconds ?: 30));
                 throw new UpstreamUnavailable;
             }
             if (in_array($response->status(), [500, 502, 503, 504], true)) {
@@ -111,7 +112,7 @@ class TmdbClient
                 if ($response->header('Retry-After') !== '') {
                     $header = $response->header('Retry-After');
                     $seconds = ctype_digit($header) ? (int) $header : max(0, (strtotime($header) ?: 0) - time());
-                    Cache::put('catalog:tmdb:retry-after', true, max(1, $seconds ?: 30));
+                    $coordination->put('catalog:tmdb:retry-after', true, max(1, $seconds ?: 30));
                     throw new UpstreamUnavailable;
                 }
                 if ($attempt === 0) {

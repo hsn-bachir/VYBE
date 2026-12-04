@@ -47,7 +47,8 @@ class RecommendationService
             $candidates = $this->catalog->recommendationCandidates(['sources' => $sources, 'exclude_ids' => array_slice($activity['excluded'], 0, 500)]);
             $timings['candidates_ms'] = (microtime(true) - $stage) * 1000;
             $stage = microtime(true);
-            $eligible = array_values(array_filter($candidates['data'], fn ($row) => ! in_array($row['movie']['tmdb_id'], $activity['excluded']) && ! empty($row['movie']['poster_path'])));
+            $initialExclusions = array_fill_keys($activity['excluded'], true);
+            $eligible = array_values(array_filter($candidates['data'], fn ($row) => ! isset($initialExclusions[$row['movie']['tmdb_id']]) && ! empty($row['movie']['poster_path'])));
             $timings['filter_ms'] = (microtime(true) - $stage) * 1000;
             $stage = microtime(true);
             $cached = ['ranked' => $this->scorer->rank($eligible, $profile), 'partial' => $candidates['meta']['partial'], 'sources' => $sources];
@@ -56,7 +57,7 @@ class RecommendationService
         }
         // Always read authoritative membership again, including on a ranking cache hit.
         $stage = microtime(true);
-        $excluded = array_fill_keys($this->preferences->activity($user)['excluded'], true);
+        $excluded = $this->preferences->excludedCandidates($user, array_column(array_column($cached['ranked'], 'movie'), 'tmdb_id'));
         $ranked = array_values(array_filter($cached['ranked'], fn ($row) => ! isset($excluded[$row['movie']['tmdb_id']])));
         $timings['filter_ms'] += (microtime(true) - $stage) * 1000;
         $stage = microtime(true);

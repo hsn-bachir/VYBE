@@ -29,7 +29,11 @@ class FirebaseAdminIdentityService
         }
         // A fresh sign-in token is a one-operation confirmation, even if copied or replayed.
         try {
-            $reserved = Cache::add('admin-identity-confirmation:'.hash('sha256', $token), true, 300);
+            $reserved = Cache::store('database')->add(
+                'admin-identity-confirmation:'.hash('sha256', $token),
+                true,
+                max(300, (int) config('firebase_auth.max_auth_age_seconds')),
+            );
         } catch (Throwable $e) {
             Log::warning('Administrator reauthentication replay protection unavailable.', ['exception_class' => get_class($e)]);
             $this->error(503, 'Administrator confirmation is temporarily unavailable.', 'REAUTH_UNAVAILABLE');

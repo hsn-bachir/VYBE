@@ -48,7 +48,8 @@ class ReviewSentimentTest extends TestCase
     public function test_no_review_text_is_sent_without_explicit_owner_consent(): void
     {
         $review = $this->review(User::factory()->create());
-        $this->getJson('/api/v1/movies/550/sentiment')->assertOk()->assertJsonPath('data.counts.unavailable', 1);
+        $this->getJson('/api/v1/movies/550/sentiment')->assertOk()
+            ->assertExactJson(['data' => ['counts' => null, 'coverage' => ['eligible' => 1, 'analyzed' => 0]]]);
         $this->postJson('/api/v1/me/reviews/550/sentiment-consent', $this->consentPayload($review))->assertUnauthorized();
         $this->actingAs(User::factory()->create(), 'web')->postJson('/api/v1/me/reviews/550/sentiment-consent', $this->consentPayload($review))->assertNotFound();
         $this->assertDatabaseCount('review_sentiments', 0);
@@ -90,7 +91,9 @@ class ReviewSentimentTest extends TestCase
         Http::assertSent(fn ($request) => $request['analysisInput']['documents'][0]['language'] === 'fr'
             && $request['analysisInput']['documents'][0]['text'] === 'C’était magnifique');
         $this->assertDatabaseHas('review_sentiments', ['review_id' => $review->id, 'status' => 'analyzed', 'label' => 'positive']);
-        $this->getJson('/api/v1/movies/550/sentiment')->assertJsonPath('data.counts.positive', 1)->assertJsonPath('data.coverage.analyzed', 1);
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson([
+            'data' => ['counts' => null, 'coverage' => ['eligible' => 1, 'analyzed' => 1]],
+        ]);
         $this->assertStringNotContainsString($review->body, serialize(new AnalyzeReviewSentiment($review->id, $fingerprint, self::REQUEST_ID, 'fr')));
     }
 
@@ -128,11 +131,12 @@ class ReviewSentimentTest extends TestCase
         $review = $this->review($user);
         ReviewSentiment::query()->create(['review_id' => $review->id, 'body_sha256' => hash('sha256', $review->body), 'request_id' => self::REQUEST_ID,
             'status' => 'analyzed', 'label' => 'positive', 'confidence' => 0.9, 'consented_at' => now()]);
-        $this->getJson('/api/v1/movies/550/sentiment')->assertJsonPath('data.counts.positive', 1);
+        $this->getJson('/api/v1/movies/550/sentiment')->assertJsonPath('data.coverage.analyzed', 1);
         $review->update(['body' => 'Changed my mind']);
         $this->assertDatabaseCount('review_sentiments', 0);
-        $this->getJson('/api/v1/movies/550/sentiment')->assertJsonPath('data.counts.positive', 0)
-            ->assertJsonPath('data.counts.unavailable', 1);
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson([
+            'data' => ['counts' => null, 'coverage' => ['eligible' => 1, 'analyzed' => 0]],
+        ]);
         $this->actingAs($user, 'web')->getJson('/api/v1/me/reviews/550/sentiment')->assertJsonPath('data.status', 'awaiting_consent');
     }
 
@@ -170,8 +174,25 @@ class ReviewSentimentTest extends TestCase
             ReviewSentiment::query()->create(['review_id' => $review->id, 'body_sha256' => hash('sha256', $review->body),
                 'request_id' => (string) Str::uuid(), 'status' => $status, 'consented_at' => now()]);
         }
-        $this->getJson('/api/v1/movies/550/sentiment')->assertJsonPath('data.counts.uncertain', 2)
-            ->assertJsonPath('data.counts.neutral', 0)->assertJsonPath('data.coverage.analyzed', 2);
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson([
+            'data' => ['counts' => null, 'coverage' => ['eligible' => 2, 'analyzed' => 2]],
+        ]);
+        $third = $this->review(User::factory()->create());
+        ReviewSentiment::query()->create(['review_id' => $third->id, 'body_sha256' => hash('sha256', $third->body),
+            'request_id' => (string) Str::uuid(), 'status' => 'analyzed', 'label' => 'positive', 'consented_at' => now()]);
+        $this->review(User::factory()->create()); // Visible, without consent.
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson(['data' => [
+            'counts' => ['positive' => 1, 'neutral' => 0, 'negative' => 0, 'uncertain' => 2, 'unavailable' => 1],
+            'coverage' => ['eligible' => 4, 'analyzed' => 3],
+        ]]);
+        $third->forceFill(['visibility' => 'hidden'])->save();
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson([
+            'data' => ['counts' => null, 'coverage' => ['eligible' => 3, 'analyzed' => 2]],
+        ]);
+        $third->delete();
+        $this->getJson('/api/v1/movies/550/sentiment')->assertExactJson([
+            'data' => ['counts' => null, 'coverage' => ['eligible' => 3, 'analyzed' => 2]],
+        ]);
     }
 
     public function test_hidden_review_cannot_be_sent_and_endpoint_cannot_target_arbitrary_host(): void

@@ -17,6 +17,8 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    'coordination' => env('CACHE_STORE') === 'redis' ? 'redis-coordination' : null,
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores
@@ -74,8 +76,14 @@ return [
 
         'redis' => [
             'driver' => 'redis',
-            'connection' => env('REDIS_CACHE_CONNECTION', 'cache'),
-            'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
+            'connection' => 'cache',
+            'lock_connection' => 'coordination',
+        ],
+
+        'redis-coordination' => [
+            'driver' => 'redis',
+            'connection' => 'coordination',
+            'lock_connection' => 'coordination',
         ],
 
         'dynamodb' => [

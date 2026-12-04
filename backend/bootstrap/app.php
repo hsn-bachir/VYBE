@@ -11,6 +11,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Predis\PredisException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -35,8 +37,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/v1/me/*') ? null : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (PredisException $error): void {
+            Log::error('Core Redis operation failed.', ['exception' => $error::class]);
+        })->stop();
+        $exceptions->render(function (PredisException $error) {
+            return response()->json(['message' => 'Session or cache storage is temporarily unavailable.', 'code' => 'REDIS_UNAVAILABLE'], 503)
+                ->header('Cache-Control', 'no-store, private');
+        });
         $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $e) => $request->is('api/v1/movies/*', 'api/v1/me/*', 'api/v1/admin/*', 'api/v1/auth/invitations/*', 'api/v1/auth/password/*') || $request->routeIs('public-profile.show', 'public-collections.*', 'follows.*', 'activity.*', 'public-profile-reviews.*', 'people.*') || $request->expectsJson());
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            if ($e instanceof PredisException) {
+                return $response;
+            }
             if ($request->routeIs('follows.*', 'notifications.*', 'activity-privacy.*') && $response->getStatusCode() === 419) {
                 return response()->json(['message' => 'CSRF token mismatch.'], 419)->header('Cache-Control', 'no-store, private');
             }

@@ -22,8 +22,9 @@ class WeatherSuggestionService
         $listing = $this->catalog->discover(['category' => 'popular', 'page' => 1,
             'sort' => 'popularity.desc', 'genres' => $editorial['genres'], 'genre_match' => 'any']);
         // Fetch the owner's authoritative exclusions after the Catalog call. Never cache this payload.
-        $excluded = array_fill_keys($this->preferences->activity($user)['excluded'], true);
-        $movies = array_values(array_filter(array_slice($listing['data'], 0, 20),
+        $candidates = array_slice($listing['data'], 0, 20);
+        $excluded = $this->preferences->excludedCandidates($user, array_column($candidates, 'tmdb_id'));
+        $movies = array_values(array_filter($candidates,
             fn (array $movie) => ! isset($excluded[$movie['tmdb_id']]) && ! empty($movie['poster_path'])));
 
         return ['data' => ['city' => ['id' => $city['id'], 'name' => $city['name'], 'label' => $city['label']],

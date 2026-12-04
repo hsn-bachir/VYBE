@@ -1,11 +1,9 @@
-# Teammate onboarding — VYBE Milestone 1
+# Teammate onboarding
 
-1. Accept the invitation to `hsn-bachir/VYBE`, install Git, VS Code, compatible PHP/Composer, Node/npm and XAMPP. See [setup](setup.md).
-2. Clone and check out up-to-date `dev`. Verify that initial setup PR #1 is merged; historical [repository audit](repository-audit.md) records the prior branch state, not the current state.
-3. Read [architecture](../architecture/system-overview.md), [microservices](../architecture/microservices.md), [public/internal contracts](../api/contracts.md), [database ownership](../database/schema.md) and root [AGENTS.md](../../AGENTS.md).
-4. Create `vybe_core` and `vybe_movies` locally, each with its own Laravel `.env`. Keep secrets outside Git. Run Core (:8000), Catalog (:8001), React (:5173) and confirm Catalog's internal health token gate.
-5. Run Core and Catalog tests **separately** and frontend lint/type/build. Never run destructive migration commands on your working databases.
-6. Agree on your owner area and another developer's PR reviewer; see [team plan](team-plan.md) and [Git workflow](git-workflow.md).
-7. Branch from current `dev`; commit only scope-approved work. Open small PRs into `dev` with CI evidence, especially when internal API contracts change.
+1. Clone `hsn-bachir/VYBE`, inspect the working tree and use the latest reviewed `dev` as your integration baseline.
+2. Install Git, PHP/Composer, Node/npm and local PostgreSQL or Docker Desktop. Configure both Laravel apps and React using the [integrated setup](setup.md).
+3. Start the two development databases and Redis, apply each service's migrations and run `.\start.ps1 -CheckOnly` followed by `.\start.ps1`. Use the [coordinated cutover](m8-redis.md#cutover-and-rollback) for existing checkouts. Configure Reverb and Azure if your acceptance work requires their dedicated workers.
+4. Review the [service boundaries](../architecture/system-overview.md), [contracts](../api/contracts.md), [roadmap](../../PROJECT_ROADMAP.md) and [agent instructions](../../AGENTS.md).
+5. Agree on an owner and reviewer. Use isolated test databases for the Core and Catalog suites, and run frontend lint, type checks, tests and production build. Record provider and browser evidence separately. [Git workflow](git-workflow.md)
 
-Any credentials (MySQL users, Catalog internal token, TMDB API token) are managed locally or as CI secrets, **never** committed, pasted into issues or bundled into React.
+Keep credentials in ignored local environment files or approved service secret storage. Use dedicated identities and inboxes for Firebase/SMTP acceptance.

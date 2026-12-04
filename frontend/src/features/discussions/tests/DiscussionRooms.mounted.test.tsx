@@ -166,6 +166,19 @@ describe('mounted discussion lifecycle', () => {
     expect(echoMocks.cleanup).toHaveBeenCalledTimes(1)
   })
 
+  it('recovers the first messages on reconnect when no history cursor exists', async () => {
+    apiMocks.history.mockReset().mockResolvedValueOnce(history([])).mockResolvedValue(history([message(1)]))
+    const view = await mounted(<Harness onAccessLost={() => {}} />)
+    await eventually(() => {
+      expect(echoMocks.handlers).not.toBeNull()
+      expect(apiMocks.history).toHaveBeenCalledTimes(1)
+    })
+    await act(async () => { echoMocks.handlers!.onConnected() })
+    await eventually(() => expect(view.container.textContent).toContain('Message 1'))
+    expect(apiMocks.history).toHaveBeenCalledTimes(2)
+    await act(async () => view.root.unmount())
+  })
+
   it('applies body-free hide events, refetches restores, and refreshes close/reopen state', async () => {
     const view = await mounted(<Harness onAccessLost={() => {}} />)
     await eventually(() => expect(view.container.textContent).toContain('Private saved message'))

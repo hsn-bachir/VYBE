@@ -112,8 +112,9 @@ class DiscussionRoomsPostgresConcurrencyTest extends TestCase
                 (string) $room->id,
                 $acquired,
                 $result,
-            ], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path());
+            ], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path());
             $this->assertIsResource($process);
+            fclose($pipes[0]);
             $deadline = microtime(true) + 5;
             while (! file_exists($acquired) && microtime(true) < $deadline) {
                 usleep(10_000);
@@ -197,13 +198,14 @@ class DiscussionRoomsPostgresConcurrencyTest extends TestCase
                 $command = [PHP_BINARY, base_path('tests/Support/discussion_concurrency_worker.php'),
                     ...$operation, $start, $resultFile];
                 $process = proc_open($command, [
-                    0 => ['file', '/dev/null', 'r'],
+                    0 => ['pipe', 'r'],
                     1 => ['pipe', 'w'],
                     2 => ['pipe', 'w'],
                 ], $pipes, base_path());
                 if (! is_resource($process)) {
                     $this->fail('Unable to start a concurrency worker.');
                 }
+                fclose($pipes[0]);
                 $processes[] = ['process' => $process, 'pipes' => $pipes];
             }
 

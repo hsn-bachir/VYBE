@@ -326,7 +326,7 @@ class FirebaseAdminIdentityTest extends TestCase
         $admin = $this->admin();
         $this->fresh();
         $identity = app(FirebaseAdminIdentityService::class);
-        Cache::shouldReceive('add')->once()->andThrow(new \RuntimeException('Cache unavailable'));
+        Cache::shouldReceive('store')->with('database')->once()->andThrow(new \RuntimeException('Replay store unavailable'));
         try {
             $identity->confirm($admin, 'fresh-admin-token');
             $this->fail('Confirmation should fail when the cache is unavailable.');
