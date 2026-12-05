@@ -1,0 +1,14 @@
+services:
+  ingress:
+    environment:
+      VYBE_LISTEN_SUFFIX: ssl
+      VYBE_ORIGIN_SCHEME: https
+    secrets: [local_cert, local_key]
+    volumes:
+      - ./deploy/nginx/local-tls.conf:/etc/nginx/vybe/local-tls/local.conf:ro
+
+secrets:
+  local_cert:
+    file: "${VYBE_LOCAL_TLS_CERT:?Set the local HTTPS test certificate path}"
+  local_key:
+    file: "${VYBE_LOCAL_TLS_KEY:?Set the local HTTPS test private key path}"

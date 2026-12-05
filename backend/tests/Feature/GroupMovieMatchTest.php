@@ -133,6 +133,9 @@ class GroupMovieMatchTest extends TestCase
         Http::assertSent(fn ($request) => ($request['reference_ids'] ?? []) === [50, 51, 52, 53, 54, 55]);
         $this->signIn($guest);
         $this->getJson($base.'/recommendations')->assertExactJson($first);
+        $catalogRequests = count(Http::recorded());
+        $this->getJson($base.'/recommendations')->assertExactJson($first);
+        Http::assertSentCount($catalogRequests);
         $this->signIn($this->host);
         $this->postJson($base.'/movies', ['tmdb_id' => 100])->assertCreated();
         $this->getJson($base.'/recommendations')->assertOk()->assertJsonPath('data.0.tmdb_id', 200)->assertJsonCount(2, 'data');

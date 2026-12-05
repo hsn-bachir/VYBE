@@ -62,18 +62,56 @@ class AdminUserService
         }
     }
 
-    public function role(User $actor, int $id, string $role, ?string $reason): User
+    public function role(User $actor, int $id, string $role, ?string $reason,
+        #[\SensitiveParameter] ?string $idToken = null, #[\SensitiveParameter] ?string $adminPassword = null): User
     {
-        return $this->change($actor, $id, function (User $target) use ($actor, $role, $reason): void {
-            if ($target->id === $actor->id || $target->role === User::ROLE_ADMIN) {
-                $this->conflict('Administrator roles cannot be changed here.');
+        if ($id === $actor->id) {
+            $this->conflict('You cannot change your own role.');
+        }
+        $firebase = config('firebase_auth.mode') === 'firebase';
+        $verifiedIdentity = null;
+        // Confirm Firebase before acquiring database locks. Locked checks below
+        // compare the account and identity again before committing the change.
+        if ($firebase && $idToken !== null && filled($reason)) {
+            $identity = app(FirebaseAdminIdentityService::class);
+            $identity->confirm($actor, $idToken, requireVerifiedEmail: true);
+            if ($role === User::ROLE_ADMIN) {
+                $candidate = User::query()->findOrFail($id);
+                if ($candidate->role !== User::ROLE_ADMIN) {
+                    $record = $identity->record($candidate);
+                    if (! $record->emailVerified) {
+                        $this->conflict('The target must verify their Firebase email before promotion.');
+                    }
+                    $verifiedIdentity = [$record->uid, $candidate->email];
+                }
             }
+        }
+
+        return $this->change($actor, $id, function (User $target, $admins) use ($actor, $role, $reason, $firebase, $idToken, $adminPassword, $verifiedIdentity): void {
             if ($target->role === $role) {
                 return;
             }
             $old = $target->role;
+            if ($old === User::ROLE_ADMIN || $role === User::ROLE_ADMIN) {
+                if (blank($reason)) {
+                    throw ValidationException::withMessages(['reason' => ['Enter a reason for changing administrator access.']]);
+                }
+                if ($firebase) {
+                    if ($idToken === null) {
+                        throw ValidationException::withMessages(['admin_id_token' => ['Confirm your Firebase identity to change administrator access.']]);
+                    }
+                } else {
+                    $this->confirmPassword($admins->firstWhere('id', $actor->id), $adminPassword);
+                }
+                if ($role === User::ROLE_ADMIN && (! $this->eligibleAdministrator($target)
+                    || ($firebase && $verifiedIdentity !== [$target->firebase_uid, $target->email]))) {
+                    $this->conflict('Promotion requires an active, verified account with a completed invitation.');
+                }
+                if ($old === User::ROLE_ADMIN && $this->eligibleAdministrator($target) && $this->activeAdminCount($admins) <= 1) {
+                    $this->conflict('The last verified active administrator must retain their role.');
+                }
+            }
             $target->role = $role;
-            $target->save();
             $this->revokeSessions($target);
             $this->audit($actor, $target, 'user.role_changed', $reason, ['from' => $old, 'to' => $role]);
         });
@@ -106,9 +144,7 @@ class AdminUserService
         $target = $this->change($actor, $id, function (User $target, $admins) use ($actor, $adminPassword, $password, $reason): void {
             $this->assertPasswordTarget($actor, $target);
             $current = $admins->firstWhere('id', $actor->id);
-            if (! is_string($current->password) || $current->password === '' || ! Hash::check($adminPassword, $current->password)) {
-                throw ValidationException::withMessages(['admin_current_password' => ['Your administrator password is incorrect.']]);
-            }
+            $this->confirmPassword($current, $adminPassword);
             $target->password = $password;
             $target->save();
             Password::broker()->deleteToken($target);
@@ -168,7 +204,9 @@ class AdminUserService
             $admins = User::query()->where('account_status', User::STATUS_ACTIVE)
                 ->where('role', User::ROLE_ADMIN)->orderBy('id')->lockForUpdate()->get();
             $current = $admins->firstWhere('id', $actor->id);
-            if (! $current || ! $current->canWriteCommunity() || ! $current->hasVerifiedEmail()) {
+            if (! $current || ! $this->eligibleAdministrator($current)
+                || $current->password_session_version !== $actor->password_session_version
+                || $current->firebase_uid !== $actor->firebase_uid || $current->email !== $actor->email) {
                 throw new HttpResponseException(response()->json(['message' => 'You do not have permission to perform this action.', 'code' => 'FORBIDDEN'], 403)
                     ->header('Cache-Control', 'no-store, private'));
             }
@@ -184,7 +222,19 @@ class AdminUserService
 
     private function activeAdminCount($admins): int
     {
-        return $admins->filter(fn (User $admin) => $admin->account_status === User::STATUS_ACTIVE && $admin->hasVerifiedEmail())->count();
+        return $admins->filter($this->eligibleAdministrator(...))->count();
+    }
+
+    private function eligibleAdministrator(User $user): bool
+    {
+        return $user->account_status === User::STATUS_ACTIVE && $user->hasVerifiedEmail() && ! $user->invitation_pending;
+    }
+
+    private function confirmPassword(User $actor, #[\SensitiveParameter] ?string $password): void
+    {
+        if ($password === null || ! filled($actor->password) || ! Hash::check($password, $actor->password)) {
+            throw ValidationException::withMessages(['admin_current_password' => ['Confirm your current administrator password.']]);
+        }
     }
 
     private function revokeSessions(User $target): void

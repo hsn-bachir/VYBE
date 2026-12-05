@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Redis\RedisManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redis;
@@ -170,6 +171,39 @@ class RedisRuntimeTest extends TestCase
             $this->assertSame($name, $job->getQueue());
             $job->delete();
             $this->assertDatabaseMissing('jobs', ['queue' => $name]);
+        }
+    }
+
+    public function test_redis_broadcast_queue_is_isolated_and_keeps_delayed_retries(): void
+    {
+        $this->assertSame('127.0.0.1', config('database.redis.broadcasts.host'));
+        $this->assertSame(56380, config('database.redis.broadcasts.port'));
+        $this->assertSame(6, config('database.redis.broadcasts.database'));
+        $queue = Queue::connection('redis-broadcasts');
+        $name = 'broadcast-test-'.Str::uuid();
+
+        try {
+            DB::transaction(function () use ($queue, $name): void {
+                $queue->push(new RedisRuntimeQueueFixture, '', $name);
+                $this->assertSame(0, $queue->size($name));
+            });
+
+            $this->artisan('cache:clear')->assertSuccessful();
+            $this->assertDatabaseMissing('jobs', ['queue' => $name]);
+            $this->assertSame(1, $queue->size($name));
+            $job = $queue->pop($name);
+            $this->assertNotNull($job);
+            $this->assertSame(1, $job->attempts());
+
+            $job->release(1);
+            $this->assertSame(1, $queue->size($name));
+            $job = $queue->pop($name) ?? $queue->pop($name);
+            $this->assertNotNull($job);
+            $this->assertSame(2, $job->attempts());
+            $job->delete();
+            $this->assertSame(0, $queue->size($name));
+        } finally {
+            $queue->clear($name);
         }
     }
 

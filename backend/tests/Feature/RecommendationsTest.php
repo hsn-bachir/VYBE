@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Recommendations\PreferenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -65,7 +66,15 @@ class RecommendationsTest extends TestCase
         $favorite = $user->collections()->where('system_key', 'favorites')->firstOrFail();
         $favorite->movies()->create(['tmdb_id' => 6]);
         $user->movieRatings()->create(['tmdb_id' => 6, 'rating' => 1]);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
         $activity = app(PreferenceService::class)->activity($user);
+        $this->assertCount(1, DB::getQueryLog());
+        DB::disableQueryLog();
+        $this->assertSame(hash('sha256', json_encode([
+            [1 => $firstRating, 2 => $secondRating, 6 => 1], [3], [4],
+            [['tmdb_id' => 5, 'system_key' => null], ['tmdb_id' => 6, 'system_key' => 'favorites']],
+        ])), $activity['revision']);
         $this->assertEquals(-1, $activity['signals'][6]);
         $this->assertArrayNotHasKey(5, $activity['signals']);
         $first = $this->actingAs($user)->getJson('/api/v1/me/recommendations')->assertOk()->assertJsonPath('meta.personalized', true);
@@ -103,12 +112,15 @@ class RecommendationsTest extends TestCase
         $this->actingAs($user);
         DB::enableQueryLog();
         $start = hrtime(true);
-        $this->getJson('/api/v1/me/recommendations')->assertOk();
+        $coldResponse = $this->getJson('/api/v1/me/recommendations')->assertOk();
         $cold = (hrtime(true) - $start) / 1e6;
         $coldQueries = count(DB::getQueryLog());
+        $revision = app(PreferenceService::class)->activity($user)['revision'];
+        Cache::forget('recommendations:v1:'.$user->id.':'.$revision.':preferences');
         DB::flushQueryLog();
         $start = hrtime(true);
-        $this->getJson('/api/v1/me/recommendations')->assertOk();
+        $this->getJson('/api/v1/me/recommendations')->assertOk()->assertExactJson($coldResponse->json());
+        Http::assertSentCount(2);
         $warm = (hrtime(true) - $start) / 1e6;
         $warmQueries = count(DB::getQueryLog());
         $this->assertLessThanOrEqual(12, $warmQueries);

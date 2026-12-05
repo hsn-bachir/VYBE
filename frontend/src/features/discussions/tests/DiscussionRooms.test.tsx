@@ -68,6 +68,27 @@ describe('discussion REST boundary', () => {
     expect(get).toHaveBeenNthCalledWith(2, '/sanctum/csrf-cookie')
     expect(remove).toHaveBeenCalledWith('/api/v1/discussion-rooms/2/membership')
   })
+
+  it('reuses valid CSRF and refreshes a rejected send once with the same nonce', async () => {
+    vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fixture' })
+    try {
+      const nonce = message(4).client_nonce!
+      const get = vi.spyOn(api, 'get').mockResolvedValue({ data: {} })
+      const response = { data: message(4), meta: { idempotent_replay: false } }
+      const post = vi.spyOn(api, 'post').mockResolvedValue({ data: response })
+      await expect(sendDiscussionMessage(2, 'A message', nonce)).resolves.toEqual(response)
+      expect(get).not.toHaveBeenCalled()
+
+      post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 419 } })
+      await expect(sendDiscussionMessage(2, 'A message', nonce)).resolves.toEqual(response)
+      expect(get).toHaveBeenCalledExactlyOnceWith('/sanctum/csrf-cookie')
+      expect(post.mock.calls).toEqual(Array(3).fill([
+        '/api/v1/discussion-rooms/2/messages', { body: 'A message', client_nonce: nonce },
+      ]))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('optimistic and reconnect reconciliation', () => {

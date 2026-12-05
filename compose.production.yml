@@ -1,0 +1,157 @@
+name: vybe-production
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  logging: *logging
+  stop_grace_period: 35s
+
+x-core: &core
+  <<: *service
+  image: vybe-core:${VYBE_IMAGE_TAG:-local}
+  env_file: "${VYBE_CORE_ENV:?Set the absolute Core env file path}"
+  environment:
+    PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+    FIREBASE_CREDENTIALS: /run/secrets/firebase_admin
+    PHP_FPM_MAX_CHILDREN: "${VYBE_CORE_CHILDREN:-4}"
+  secrets: [firebase_admin]
+  networks: [app, redis]
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  ingress:
+    <<: *service
+    image: vybe-ingress:${VYBE_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: ingress
+      args:
+        VITE_FIREBASE_API_KEY: "${VITE_FIREBASE_API_KEY:?Set the public Firebase Web API key}"
+        VITE_FIREBASE_AUTH_DOMAIN: "${VITE_FIREBASE_AUTH_DOMAIN:?Set the Firebase auth domain}"
+        VITE_FIREBASE_PROJECT_ID: "${VITE_FIREBASE_PROJECT_ID:?Set the Firebase project ID}"
+        VITE_FIREBASE_APP_ID: "${VITE_FIREBASE_APP_ID:?Set the Firebase web app ID}"
+        VITE_REVERB_APP_KEY: "${VITE_REVERB_APP_KEY:?Set the public Reverb key}"
+        VITE_REVERB_HOST: "${VYBE_PUBLIC_HOST:?Set the public hostname}"
+        VITE_REVERB_PORT: "${VYBE_PUBLIC_PORT:-443}"
+    environment:
+      NGINX_ENVSUBST_FILTER: "^VYBE_"
+      VYBE_LISTEN_SUFFIX: ""
+      VYBE_PUBLIC_HOST: "${VYBE_PUBLIC_HOST:?Set the public hostname}"
+      VYBE_ORIGIN_SCHEME: http
+      VYBE_CLOUDFLARED_SOURCE: "${VYBE_CLOUDFLARED_SOURCE:-127.0.0.1}"
+    ports: ["127.0.0.1:${VYBE_ORIGIN_PORT:-18480}:8080"]
+    networks: [app]
+    volumes: [avatars:/var/www/avatars:ro]
+    depends_on:
+      core:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+      reverb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate --header=\"Host: $$VYBE_PUBLIC_HOST\" -O /dev/null \"$$VYBE_ORIGIN_SCHEME://127.0.0.1:8080/up\""]
+      interval: 15s
+      timeout: 8s
+      start_period: 20s
+    mem_limit: "${VYBE_INGRESS_MEMORY:-128m}"
+    cpus: "${VYBE_INGRESS_CPUS:-0.5}"
+
+  core:
+    <<: *core
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: core
+    volumes: [avatars:/app/storage/app/public]
+    mem_limit: "${VYBE_CORE_MEMORY:-640m}"
+    cpus: "${VYBE_CORE_CPUS:-1.5}"
+
+  catalog:
+    <<: *service
+    image: vybe-catalog:${VYBE_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: catalog
+    env_file: "${VYBE_CATALOG_ENV:?Set the absolute Catalog env file path}"
+    environment:
+      PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+      PHP_FPM_MAX_CHILDREN: "${VYBE_CATALOG_CHILDREN:-3}"
+    networks: [app, redis]
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: "${VYBE_CATALOG_MEMORY:-512m}"
+    cpus: "${VYBE_CATALOG_CPUS:-1.0}"
+
+  reverb:
+    <<: *core
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(is_resource(@fsockopen('127.0.0.1', 8080, $$errno, $$error, 1)) ? 0 : 1);"]
+      interval: 10s
+      timeout: 4s
+      start_period: 10s
+    mem_limit: "${VYBE_REVERB_MEMORY:-192m}"
+    cpus: "${VYBE_REVERB_CPUS:-0.75}"
+
+  broadcasts:
+    <<: *core
+    command: ["php", "artisan", "queue:work", "redis-broadcasts", "--queue=broadcasts", "--tries=5", "--timeout=12", "--sleep=0"]
+    depends_on:
+      core:
+        condition: service_healthy
+      reverb:
+        condition: service_healthy
+    healthcheck: {disable: true}
+    mem_limit: "${VYBE_WORKER_MEMORY:-192m}"
+    cpus: "${VYBE_WORKER_CPUS:-0.75}"
+
+  sentiment:
+    <<: *core
+    command: ["php", "artisan", "queue:work", "database", "--queue=sentiment", "--tries=3", "--timeout=12", "--sleep=1"]
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck: {disable: true}
+    mem_limit: "${VYBE_WORKER_MEMORY:-192m}"
+    cpus: "${VYBE_WORKER_CPUS:-0.75}"
+
+  redis:
+    <<: *service
+    image: redis:8.12.0-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "${VYBE_REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    networks: [redis]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 4s
+    mem_limit: "${VYBE_REDIS_MEMORY:-256m}"
+    cpus: "${VYBE_REDIS_CPUS:-0.5}"
+
+networks:
+  app:
+  redis:
+    internal: true
+
+volumes:
+  avatars:
+  redis:
+
+secrets:
+  firebase_admin:
+    file: "${VYBE_FIREBASE_SECRET_FILE:?Set the absolute Firebase service account path}"

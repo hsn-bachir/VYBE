@@ -58,13 +58,16 @@ class MovieConcierge
             $notes[] = 'For shared names, the lookup uses a clearly more prominent exact match when available, then verifies the role in movie credits.';
         }
         if (str_starts_with($mode, 'context_')) {
-            $referenceId = $subject === '' ? $movieId : ($this->referenceByTitle($subject)['tmdb_id'] ?? null);
+            $exactReference = $subject === '' ? null : $this->referenceByTitle($subject);
+            $referenceId = $exactReference['tmdb_id'] ?? ($subject === '' ? $movieId : null);
             if ($referenceId === null) {
                 return ['message' => $subject === '' ? 'Open a movie or tell me its exact title to use it as a reference.'
                     : 'I could not identify one exact Catalog match for that title. Include the release year if there are multiple matches.', 'movies' => [], 'notes' => $notes];
             }
             try {
-                $reference = $this->catalog->details($referenceId)['data'];
+                $reference = $exactReference === null || $this->usesReferenceRuntimeOrGenres($intent)
+                    ? $this->catalog->details($referenceId)['data']
+                    : $exactReference;
                 $movies = $this->contextMovies($reference, $intent, $notes);
             } catch (CatalogFailure $failure) {
                 if (! $failure->isNotFound()) {
@@ -151,7 +154,7 @@ class MovieConcierge
         $id = $movie['tmdb_id'];
         $title = $movie['title'];
         $mode = $intent['mode'];
-        if ($mode === 'context_shorter' || $mode === 'context_similar' && ($intent['runtime_min'] !== null || $intent['runtime_max'] !== null)) {
+        if ($this->usesReferenceRuntimeOrGenres($intent)) {
             if ($mode === 'context_shorter' && ($movie['runtime'] ?? 0) <= 1) {
                 $notes[] = 'The reference runtime is unavailable. These are related movies.';
 
@@ -188,6 +191,12 @@ class MovieConcierge
         $candidates = $this->catalog->recommendationCandidates(['sources' => [['kind' => $role, 'id' => $person['tmdb_id']]], 'exclude_ids' => [$id]])['data'];
 
         return array_column(array_filter($candidates, fn (array $candidate) => in_array($person['tmdb_id'], array_column($candidate[$role.'s'], 'id'), true)), 'movie');
+    }
+
+    private function usesReferenceRuntimeOrGenres(array $intent): bool
+    {
+        return $intent['mode'] === 'context_shorter'
+            || ($intent['mode'] === 'context_similar' && ($intent['runtime_min'] !== null || $intent['runtime_max'] !== null));
     }
 
     private function discover(array $intent): array

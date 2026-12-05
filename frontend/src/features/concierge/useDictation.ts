@@ -100,11 +100,22 @@ export function useDictation(open: boolean, isOwner: () => boolean, onText: (tex
           }
           const form = new FormData()
           form.append('audio', new Blob(chunks, { type }), 'dictation.' + extension)
-          await api.get('/sanctum/csrf-cookie', { signal, timeout: 8_000 })
-          if (!current()) return
-          const response = await api.post<{ data: { text: string } }>('/api/v1/me/movie-concierge/transcribe', form, {
+          const hasCsrfCookie = /(?:^|;\s*)XSRF-TOKEN=[^;]+/.test(document.cookie)
+          const refreshCsrf = () => api.get('/sanctum/csrf-cookie', { signal, timeout: 8_000 })
+          const upload = () => api.post<{ data: { text: string } }>('/api/v1/me/movie-concierge/transcribe', form, {
             headers: { 'Content-Type': 'multipart/form-data' }, signal, timeout: 23_000,
           })
+          if (!hasCsrfCookie) await refreshCsrf()
+          if (!current()) return
+          let response
+          try {
+            response = await upload()
+          } catch (problem) {
+            if (!hasCsrfCookie || !current() || !axios.isAxiosError(problem) || problem.response?.status !== 419) throw problem
+            await refreshCsrf()
+            if (!current()) return
+            response = await upload()
+          }
           if (current()) {
             const text = response.data.data?.text
             if (typeof text === 'string' && text.trim()) onText(text.trim().slice(0, 400))

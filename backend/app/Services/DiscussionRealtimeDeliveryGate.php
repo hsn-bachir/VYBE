@@ -23,13 +23,20 @@ class DiscussionRealtimeDeliveryGate
         return DiscussionRoom::query()->whereKey($roomId)->lockForUpdate()->first(['id']) !== null;
     }
 
-    public function deliver(int $roomId, Closure $delivery): bool
+    public function deliver(int $roomId, Closure $delivery, ?string $nonce = null): bool
     {
-        return DB::transaction(function () use ($roomId, $delivery): bool {
+        DiscussionTiming::mark($nonce, 'delivery_authorization_started');
+
+        return DB::transaction(function () use ($roomId, $delivery, $nonce): bool {
             // This global gate serializes delivery with account-wide revocation.
             // The room lock separately serializes delivery with leave/room bans.
             $this->lockGlobal();
-            if (! $this->lockRoom($roomId) || ! $this->revocations->mayBroadcastToRoom($roomId)) {
+            DiscussionTiming::mark($nonce, 'global_lock_acquired');
+            if (! $this->lockRoom($roomId)) {
+                return false;
+            }
+            DiscussionTiming::mark($nonce, 'room_lock_acquired');
+            if (! $this->revocations->mayBroadcastToRoom($roomId)) {
                 return false;
             }
 

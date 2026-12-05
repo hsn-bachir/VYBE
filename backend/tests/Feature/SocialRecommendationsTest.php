@@ -87,6 +87,10 @@ class SocialRecommendationsTest extends TestCase
         $this->assertSame([3, 1, 2], array_column(array_column($result->json('data'), 'movie'), 'tmdb_id'));
         $this->assertSame([2, 1, 1], array_column($result->json('data'), 'watched_by'));
         $this->assertSame(['movie', 'watched_by'], array_keys($result->json('data.0')));
+        $this->getJson(self::URL)->assertExactJson($result->json());
+        $this->share($first, false);
+        $this->signIn($viewer)->getJson(self::URL)->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.watched_by', 1);
         Http::assertSentCount(1);
         $this->signIn($unrelated)->getJson(self::URL)->assertExactJson(['data' => [], 'meta' => ['metadata_unavailable' => false]]);
     }

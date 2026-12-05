@@ -93,7 +93,8 @@ class AdminUserController extends Controller
     public function role(AdminUserRequest $request): AdminUserResource
     {
         return new AdminUserResource($this->users->role($request->user(), (int) $request->validated('id'),
-            $request->validated('role'), $request->validated('reason')));
+            $request->validated('role'), $request->validated('reason'),
+            $request->validated('admin_id_token'), $request->validated('admin_current_password')));
     }
 
     public function status(AdminUserRequest $request): AdminUserResource

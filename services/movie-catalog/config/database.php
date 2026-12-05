@@ -2,6 +2,13 @@
 
 use Illuminate\Support\ConfigurationUrlParser;
 use Pdo\Mysql;
+use Pdo\Pgsql;
+
+$pgsqlOptions = extension_loaded('pdo_pgsql') && ! env('DB_PGSQL_USE_NAMED_PREPARES', false)
+    // Laravel prepares each statement for one execution. Keep driver-bound
+    // parameters while avoiding a separate prepare and deallocation over the network.
+    ? [(defined(Pgsql::class.'::ATTR_DISABLE_PREPARES') ? Pgsql::ATTR_DISABLE_PREPARES : PDO::PGSQL_ATTR_DISABLE_PREPARES) => true]
+    : [];
 
 $redisEndpoint = (new ConfigurationUrlParser)->parseConfiguration([
     'url' => env('REDIS_URL'),
@@ -119,6 +126,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => $pgsqlOptions,
         ],
 
         'sqlsrv' => [

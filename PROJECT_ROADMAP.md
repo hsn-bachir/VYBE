@@ -178,6 +178,14 @@ M7.1–M7.3 merged into `dev` at `9a9c8d5` (PR #35), M7.4–M7.5 at `53750d7` (P
 | **M8.8** | Release `dev` → `main` | 🔬 | PR #33 or replacement reviewed after current scope/CI is verified; avoid history-reconciliation shortcuts/force pushes. |
 | **M8.9** | University demo and report | ⬜ | Scenario-led demonstration, proof of two-service separation, incremental PR/sprint history, safe demo accounts and contingency plan. |
 
+### M9 — Feature freeze and hosted acceptance
+
+| Task | Scope | Evidence |
+| --- | --- | --- |
+| **M9.1** | Hosted performance audit, targeted fixes and regression verification across PDF objectives 1–11 | [Hosted acceptance report](docs/development/m9-1-performance-acceptance.md) |
+| **M9.1.1** | Secure administrator role changes and targeted recommendation, Group Match and discussion performance | [Continuation report](docs/development/m9-1-1-performance-acceptance.md) |
+| **M9.2** | Production runtime preparation and final performance evidence across PDF objectives 1–11 | [Readiness report](docs/development/m9-2-production-readiness.md) and [deployment runbook](docs/development/vybe-production-runbook.md) |
+
 ## 5. Dependencies and work allocation
 
 ```text

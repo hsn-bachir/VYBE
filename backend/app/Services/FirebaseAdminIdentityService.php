@@ -21,11 +21,14 @@ class FirebaseAdminIdentityService
     public function __construct(private Auth $firebase, private FirebaseAuthentication $authentication,
         private FirebaseIdentityMethods $identityMethods) {}
 
-    public function confirm(User $actor, string $token): void
+    public function confirm(User $actor, #[\SensitiveParameter] string $token, bool $requireVerifiedEmail = false): void
     {
         $identity = $this->authentication->verify($token);
         if (! $actor->firebase_uid || ! hash_equals($actor->firebase_uid, $identity->uid)) {
             $this->error(403, 'The confirmed Firebase identity does not match this administrator.', 'IDENTITY_MISMATCH');
+        }
+        if ($requireVerifiedEmail && (! $identity->emailVerified || ! hash_equals($actor->email, $identity->email))) {
+            $this->error(403, 'Verify the administrator identity before changing administrator access.', 'IDENTITY_UNVERIFIED');
         }
         // A fresh sign-in token is a one-operation confirmation, even if copied or replayed.
         try {

@@ -16,16 +16,22 @@ class RecommendationService
         $start = microtime(true);
         $timings = ['candidates_ms' => 0.0, 'filter_ms' => 0.0, 'scoring_ms' => 0.0];
         $activity = $this->preferences->activity($user);
+        $timings['activity_ms'] = (microtime(true) - $start) * 1000;
         $key = 'recommendations:v1:'.$user->id.':'.$activity['revision'];
         $ttl = config('recommendations.ttl_seconds');
-        $profile = Cache::remember($key.':preferences', $ttl, function () use ($activity) {
+        $stage = microtime(true);
+        $cached = Cache::get($key.':ranked');
+        $timings['ranking_cache_ms'] = (microtime(true) - $stage) * 1000;
+        $cacheHit = $cached !== null;
+        $stage = microtime(true);
+        // Keep the profile used to rank and explain this slate with the slate.
+        // Older ranking entries and failed ranking attempts can still use the preference cache.
+        $profile = $cached['profile'] ?? Cache::remember($key.':preferences', $ttl, function () use ($activity) {
             $features = $this->catalog->recommendationCandidates(['reference_ids' => array_keys($activity['signals'])]);
 
             return $this->preferences->calculate($activity, $features['data']);
         });
-        $timings['preferences_ms'] = (microtime(true) - $start) * 1000;
-        $cached = Cache::get($key.':ranked');
-        $cacheHit = $cached !== null;
+        $timings['preference_resolution_ms'] = (microtime(true) - $stage) * 1000;
         if (! $cached) {
             $sources = [];
             // Rotate daily among meaningful references without introducing randomness.
@@ -51,7 +57,8 @@ class RecommendationService
             $eligible = array_values(array_filter($candidates['data'], fn ($row) => ! isset($initialExclusions[$row['movie']['tmdb_id']]) && ! empty($row['movie']['poster_path'])));
             $timings['filter_ms'] = (microtime(true) - $stage) * 1000;
             $stage = microtime(true);
-            $cached = ['ranked' => $this->scorer->rank($eligible, $profile), 'partial' => $candidates['meta']['partial'], 'sources' => $sources];
+            $cached = ['ranked' => $this->scorer->rank($eligible, $profile), 'partial' => $candidates['meta']['partial'],
+                'sources' => $sources, 'profile' => $profile];
             $timings['scoring_ms'] = (microtime(true) - $stage) * 1000;
             Cache::put($key.':ranked', $cached, $ttl);
         }
