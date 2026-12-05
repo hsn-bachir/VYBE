@@ -1,14 +1,14 @@
-/* Make room for the full personal navigation without squeezing account controls. */
-@media (max-width: 1199px) {
-  .app-header.has-personal-navigation { flex-wrap: wrap; }
-  .app-header.has-personal-navigation .discovery-nav { order: 3; width: 100%; margin: 0; justify-content: flex-start; gap: clamp(.75rem, 3vw, 2rem); align-self: auto; overflow-x: auto; overscroll-behavior-inline: contain; }
-  .app-header.has-personal-navigation .discovery-nav a { flex: 0 0 auto; white-space: nowrap; }
+.app-header .discovery-nav a { white-space: nowrap; }
+@media (min-width: 900px) {
+  .app-header .discovery-nav { order: initial; width: auto; margin-inline: auto; align-self: stretch; }
+  .app-header { flex-wrap: nowrap; }
+}
+@media (max-width: 899px) {
+  .app-header .discovery-nav {
+    order: 3; width: 100%; margin: 0; justify-content: center; align-self: auto;
+    gap: clamp(.75rem, 3.8vw, 1.75rem); overflow-x: auto;
+  }
 }
 @media (max-width: 599px) {
-  .app-header.has-personal-navigation .discovery-nav a { font-size: .75rem; white-space: nowrap; }
-}
-
-/* Preserve hero alignment and Discover scroll offsets with the two-row header. */
-@media (min-width: 600px) and (max-width: 1199px) {
-  .app-layout.has-personal-navigation { --header-height: 153px; }
+  .app-header .discovery-nav a { font-size: .75rem; }
 }

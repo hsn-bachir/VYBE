@@ -2,10 +2,10 @@
 
 ## Movie Concierge
 
-- **Route** `/concierge` in the SPA, loaded on navigation.
+- **Route** The signed-in app shell opens the floating Concierge. The legacy `/concierge` URL opens it on For You.
 - **API** `POST /api/v1/me/movie-concierge` for signed-in, verified users. Uses the existing Sanctum cookie and CSRF flow and Redis-backed limits of 8 requests per minute per account and 30 per IP.
-- **Input** A JSON `prompt` of 1–400 characters. Optional `context` contains up to three previous user prompts, each at most 400 characters. Optional `city_id` is an Open-Meteo city identifier from the For You weather picker.
-- **Success** `data` has a Core-written `message`, up to eight verified Catalog `movies`, and `notes` identifying limitations. `meta.interpreter` is `ai` or `basic`. The conversation lives in React state and can be reset. Account changes discard the conversation and cancel its pending request.
+- **Input** A JSON `prompt` of 1–400 characters. Optional `context` contains up to three previous user prompts, each at most 400 characters. Optional weather context is either an Open-Meteo `city_id` or a `device_location` object with validated latitude and longitude from a Discover location tab. Optional `context_movie_id` is a positive 32-bit TMDB ID.
+- **Success** `data` has a Core-written `message`, up to eight verified Catalog `movies`, and `notes` identifying limitations. A verified reference adds `data.reference_movie` with its `tmdb_id` and `title`. `meta.interpreter` is `ai` or `basic`. The conversation lives in React state and can be reset. Account changes discard the conversation and cancel its pending request.
 - **Errors** Invalid inputs return 422. Upstream AI errors, invalid interpretations and quota failures return 503 `CONCIERGE_AI_UNAVAILABLE`. Catalog or weather failures return 503 `CONCIERGE_SOURCE_UNAVAILABLE`. Results use private, no-store responses.
 
 | Request | Retrieval and limits |
@@ -16,21 +16,49 @@
 | Similar movies or Favorites | Resolve one exact title or use the latest favorite, then read existing Catalog related movies. |
 | Personal preferences | Reuse the existing For You service and ranking. |
 | Unwatched or explicit exclusions | Core filters its current watch history and requested Catalog titles after retrieval. |
-| Weather | A described rainy mood uses an editorial genre pairing. Current conditions use the selected city passed from For You. |
+| Weather | A described rainy mood uses an editorial genre pairing. Current conditions use the context selected in Discover → Weather Picks or Nearby Cinemas. |
 
 Genre and runtime combinations use Discover. Other modes support compatible year, rating and exclusion checks and disclose unavailable filters. Plot elements, streaming availability, exact release days and similar subjective constraints are not verified. Cards only contain Catalog data. The assistant does not execute AI-generated commands or URLs.
 
 ### Provider configuration
 
-The server integrates one OpenAI Chat Completions provider using structured output. Core validates the returned fields again before making Catalog requests. The model receives only the submitted prompts and their bounded conversational context. Core handles private preferences, library exclusions and weather context directly. [OpenAI structured output reference](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat)
+Concierge opens from the signed-in app shell. Chat and the selected city or approximate device location stay in memory for the current account across page navigation. Logout and account changes clear both. The former `/concierge` address opens For You and the assistant for eligible users.
+
+### Movie context and Surprise Me
+
+An explicit reference takes precedence over a verified reference already used in the conversation, followed by the current detail page. Use the title with a parenthesized release year if multiple Catalog movies have the same title. The indicator can be cleared or switched to the current page. Core resolves context only for relevant requests through existing Catalog endpoints. Related films use Catalog's related results. Shorter picks use a verified reference runtime and genre filters. Actor and director requests use the first listed credit when the user has not named a person. Core matches the credited person by ID in candidate credits. Plot complexity is unverified. The model receives the submitted prompts and up to three prior prompts, with movie IDs, credits and account data kept in Core.
+
+Surprise Me in For You and in the chat uses the same owner-scoped recommendation feed. An existing fresh feed can serve both actions. The feed already removes watched, saved and rated movies. The picker deduplicates by TMDB ID, prefers taste-specific sections before using other eligible options, and cycles through unseen titles in memory for the current account. Cold-start picks are labeled General discovery. No AI interpretation is required.
+
+### Voice dictation
+
+Verified sessions send `POST /api/v1/me/movie-concierge/transcribe` with CSRF and the multipart `audio` field. A successful response is `200 {data: {text}}` and can be edited in the composer before sending. Both the audio and transcription are request-local in Core. Responses use `Cache-Control: no-store, private`.
+
+The upload is limited to 1 MiB. Core checks detected MIME and container characteristics for WebM, MP4/M4A, Ogg and WAV. The browser stops recording after 30 seconds, and Core rejects transcripts with reported duration above 30.5 seconds to allow encoder padding. Local limits are four per account and twelve per IP per minute on a dedicated bucket backed by the normal Redis limiter. Invalid inputs return 422, while rate limits return 429. Missing provider configuration and provider unavailability return separate 503 codes.
+
+Core sends the multipart recording to Groq's fixed transcription endpoint with `whisper-large-v3-turbo` and automatic language detection. It reuses the chat key only when the existing chat configuration targets Groq over HTTPS. `CONCIERGE_TRANSCRIPTION_ENABLED` defaults to `true`, and `CONCIERGE_TRANSCRIPTION_MODEL` configures the transcription model independently. [Groq speech-to-text documentation](https://console.groq.com/docs/speech-to-text)
+
+Core uses the Chat Completions API with strict JSON Schema on OpenAI or Groq. Core validates the returned intent before requesting verified movie records from Catalog. The model receives only the submitted prompts and their bounded conversational context. Core handles private preferences, library exclusions and weather context directly. [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat) · [Groq structured outputs](https://console.groq.com/docs/structured-outputs)
 
 | Backend-only variable | Value |
 | --- | --- |
-| `CONCIERGE_API_KEY` | Optional API key. The existing process variable `OPENAI_API_KEY` can also supply it. |
+| `CONCIERGE_API_KEY` | Optional key for the selected provider. Put the Groq key here when using Groq. `OPENAI_API_KEY` remains a fallback for OpenAI. |
 | `CONCIERGE_ENDPOINT` | HTTPS endpoint, default `https://api.openai.com/v1/chat/completions`. |
-| `CONCIERGE_MODEL` | Structured-output-capable model, default `gpt-4.1-mini`. |
+| `CONCIERGE_MODEL` | Structured-output-capable model. Defaults to `gpt-4.1-mini` for OpenAI or `openai/gpt-oss-20b` for Groq. |
 
-With no key, common English discovery prompts use a deterministic parser and the UI displays Basic mode. The configured provider is called only on submission. A provider error displays retry feedback. This checkout did not expose a model key, so automated AI tests use mocked responses. Basic mode can demonstrate discovery using a working local Catalog.
+Set these values in the ignored `backend/.env` to use Groq. Fill in the key privately and restart Core. Clear Laravel's config cache if it is enabled.
+
+~~~dotenv
+CONCIERGE_API_KEY=
+CONCIERGE_ENDPOINT=https://api.groq.com/openai/v1/chat/completions
+CONCIERGE_MODEL=openai/gpt-oss-20b
+~~~
+
+Groq requests omit `store`. Groq GPT-OSS requests use low reasoning effort, omit reasoning from the response, and allow up to 1,024 completion tokens for reasoning and the JSON result. OpenAI retains `store: false` and the 500-token limit. [Groq reasoning parameters](https://console.groq.com/docs/reasoning)
+
+With no key for the selected provider, common English discovery prompts use the Basic parser. Core calls the provider only on submission and shows retry feedback for provider errors.
+
+Live Groq verification on December 4, 2026 returned validated intent for a comedy request and a release-year follow-up in 1.33 and 1.47 seconds. The follow-up kept the genre and runtime limit. Automated provider tests cover the OpenAI request and verified Catalog retrieval for both providers.
 
 ## Popular in Your Circle
 
@@ -55,7 +83,7 @@ Pop-Location
 .\start.ps1
 ~~~
 
-1. Sign in to open **AI Concierge**. Try a comedy under 90 minutes, then “Only movies after 2020.” Open a verified card. Try a Nolan director search or switch to For You for weather context.
+1. Sign in to open **AI Concierge**. Try a comedy under 90 minutes, then “Only movies after 2020.” Open a verified card. Try a Nolan director search or use Discover → Weather Picks for weather context.
 2. In an opted-in account, open **Profile → Activity sharing → Watched activity**, then mark a movie newly watched. From a second eligible account that follows it, open **For You → Popular in Your Circle**. Verify that marking the same movie watched or unfollowing removes it. Use separate browser profiles when testing two accounts.
 3. Use fresh local Catalog data for the demonstration. Basic mode will be labeled if a provider key is unavailable. A live AI demonstration needs a valid model credential.
 

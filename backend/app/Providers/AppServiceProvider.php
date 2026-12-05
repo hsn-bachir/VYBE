@@ -83,6 +83,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(8)->by('concierge:user:'.$request->user()->getKey()),
             Limit::perMinute(30)->by('concierge:ip:'.$request->ip()),
         ]);
+        RateLimiter::for('concierge-transcription', fn (Request $request) => [
+            Limit::perMinute(4)->by('concierge-transcription:user:'.$request->user()->getKey()),
+            Limit::perMinute(12)->by('concierge-transcription:ip:'.$request->ip()),
+        ]);
         RateLimiter::for('library-write', fn (Request $request) => Limit::perMinute(60)->by('library-write:'.$request->user()->getKey()));
         RateLimiter::for('sentiment-consent', fn (Request $request) => [
             Limit::perHour(10)->by('sentiment-consent:user:'.$request->user()->getKey()),

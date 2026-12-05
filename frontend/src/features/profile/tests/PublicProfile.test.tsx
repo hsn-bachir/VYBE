@@ -162,6 +162,7 @@ it('retains existing account-switch cleanup for public queries and guards late p
 it('keeps return links local and provides a useful fallback for direct visits', () => {
   const client = cache()
   expect(render(client, '7', { publicProfileFrom: '/movies/550' })).toContain('href="/movies/550"')
+  expect(render(client, '7', { publicProfileFrom: '/community/feed/following?kind=review' })).toContain('href="/community/feed/following?kind=review"')
   for (const from of ['https://external.test', '//external.test', '/users/7', '/movies/550\n', '/movies/550\\external', '/login']) {
     expect(render(client, '7', { publicProfileFrom: from })).toContain('href="/discover"')
   }

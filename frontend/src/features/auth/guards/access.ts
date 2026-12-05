@@ -9,3 +9,9 @@ export function accessDestination(user: User | null, protectedRoute: boolean): s
   if (!user) return protectedRoute ? '/login' : null
   return user.email_verified_at ? null : '/verify-email'
 }
+export function postAuthPath(value: unknown): string {
+  if (typeof value !== 'string' || !/^\/(?!\/)[^\r\n\\]*$/.test(value)) return '/'
+  const target = new URL(value, 'https://vybe.invalid')
+  if (target.pathname.startsWith('//') || /^\/(?:login|register|auth\/social\/username)(?:\/|$)/.test(target.pathname)) return '/'
+  return target.pathname + target.search + target.hash
+}

@@ -68,6 +68,43 @@ class WeatherSuggestionsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_device_weather_requires_a_verified_session_and_uses_only_rounded_location(): void
+    {
+        $url = '/api/v1/me/weather/suggestions';
+        $coordinates = ['latitude' => 33.89383, 'longitude' => 35.50182];
+        Http::fake([
+            'api.open-meteo.com/v1/forecast*' => Http::response(['current' => ['weather_code' => 61, 'time' => '2026-11-26T12:15']]),
+            'catalog.test/api/internal/v1/movies/discover*' => Http::response(['data' => [$this->summary(3)], 'meta' => ['page' => 1, 'total_pages' => 1, 'total_results' => 1]]),
+        ]);
+        $this->postJson($url, $coordinates)->assertUnauthorized();
+        $this->actingAs(User::factory()->unverified()->create())->postJson($url, $coordinates)->assertForbidden();
+        $this->actingAs(User::factory()->create());
+        $this->postJson($url, ['latitude' => 91, 'longitude' => 0])->assertUnprocessable();
+        $this->postJson($url.'?longitude=0', ['latitude' => 0])->assertUnprocessable();
+        $this->postJson($url, $coordinates + ['city_id' => 276781])->assertUnprocessable();
+        Http::assertNothingSent();
+        $response = $this->postJson($url, $coordinates)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.city.id', null)->assertJsonPath('data.city.label', 'Approximate device location')
+            ->assertJsonPath('data.movies.0.tmdb_id', 3);
+        $this->assertArrayNotHasKey('latitude', $response->json('data.city'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/v1/forecast')
+            && (float) $request['latitude'] === 33.894 && (float) $request['longitude'] === 35.502);
+        Http::assertSentCount(2);
+    }
+
+    public function test_selecting_a_city_reuses_the_validated_search_coordinates(): void
+    {
+        Http::fake([
+            'geocoding-api.open-meteo.com/v1/search*' => Http::response(['results' => [$this->city()]]),
+            'api.open-meteo.com/v1/forecast*' => Http::response(['current' => ['weather_code' => 61, 'time' => '2026-11-26T12:15']]),
+            'catalog.test/api/internal/v1/movies/discover*' => Http::response(['data' => [$this->summary(3)], 'meta' => ['page' => 1, 'total_pages' => 1, 'total_results' => 1]]),
+        ]);
+        $this->actingAs(User::factory()->create())->getJson('/api/v1/me/weather/cities?query=Beirut')->assertOk();
+        $this->getJson('/api/v1/me/weather/suggestions?city_id=276781')->assertOk()
+            ->assertJsonPath('data.city.id', 276781)->assertJsonPath('data.movies.0.tmdb_id', 3);
+        Http::assertSentCount(3);
+    }
+
     public function test_weather_candidates_filter_current_owner_exclusions_and_do_not_leak_private_data(): void
     {
         $user = User::factory()->create();

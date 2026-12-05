@@ -26,11 +26,19 @@ class ActivityReadService
         return $this->page(null, $subject, $perPage, $boundary, $kind);
     }
 
+    public function everyone(int $perPage, ?string $boundary, ?string $kind = null): array
+    {
+        return $this->page(null, null, $perPage, $boundary, $kind);
+    }
+
     private function authorize(?User $viewer, ?int $subject): void
     {
         if ($subject !== null) {
             app(ProfileService::class)->publicProfile($subject);
 
+            return;
+        }
+        if ($viewer === null) {
             return;
         }
         $current = User::query()->find($viewer->id);
@@ -69,6 +77,9 @@ class ActivityReadService
         }
         if ($subject !== null) {
             return $query->where('a.user_id', $subject);
+        }
+        if ($viewer === null) {
+            return $query;
         }
 
         return $query->where('a.user_id', '<>', $viewer)->whereExists(function (Builder $follow) use ($viewer): void {
@@ -110,7 +121,9 @@ class ActivityReadService
         }
         $scanned = $query->orderByDesc('a.id')->limit($perPage + 1)->get();
         $candidates = $scanned->take($perPage);
-        $next = $scanned->count() > $perPage ? ActivityCursor::encode((string) $candidates->last()->id) : null;
+        $next = $scanned->count() > $perPage
+            ? ActivityCursor::encode((string) $candidates->last()->id, $viewer === null && $subject === null)
+            : null;
         $previews = $this->previews($candidates, $viewer?->id, $subject, $kind);
         $movieIds = $candidates->flatMap(fn ($row) => match ($row->kind) {
             'review' => [(int) $row->review_movie], 'rating' => [(int) $row->rating_movie],

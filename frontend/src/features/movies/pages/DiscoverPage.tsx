@@ -13,6 +13,7 @@ import { DiscoveryCategories, DiscoveryControls } from '../components/DiscoveryC
 import { MoviePagination } from '../components/MoviePagination'
 import { useInfiniteMovieScroll } from '../hooks/useInfiniteMovieScroll'
 import { useReducedMotion } from '../hooks/useMotionPreference'
+import { DiscoverTabs } from '../../../layouts/DiscoveryHubs'
 
 export function DiscoverPage() {
   const [params, setParams] = useSearchParams()
@@ -37,8 +38,11 @@ export function DiscoverPage() {
   }, [query, page, reduced])
   const onSearch = useCallback((value: string) => setParams(value ? { query: value } : {}), [setParams])
   return <div className="discover-page">
-    <section className="discover-intro" aria-labelledby="discover-title">
+    <div className="discover-heading">
       <AnimatedContent className="discover-copy"><p className="eyebrow">Explore the unexpected</p><h1 id="discover-title">Find your next<br /><span>obsession.</span></h1><p>Every great movie starts with curiosity.</p></AnimatedContent>
+    </div>
+    <DiscoverTabs />
+    <section className="discover-intro" aria-label="Search movies">
       <SpotlightCard className="discover-search-panel" spotlightColor="var(--color-primary)" style={{ '--spotlight-card-surface': 'var(--color-surface)', '--spotlight-card-border': 'var(--color-border)', '--spotlight-card-shadow': 'none' } as React.CSSProperties}>
         <div className="search-panel-caption"><span>THE NEXT FRAME</span><span>Movie search</span></div>
         <MovieSearch query={query} onSearch={onSearch} busy={search.isFetching} />

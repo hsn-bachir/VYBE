@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/useAuth'
@@ -16,6 +16,12 @@ function ProfileExperience({ owner }: { owner: number }) {
   const result = useQuery(profileOptions(owner)), [editing, setEditing] = useState(false), [feedback, setFeedback] = useState(''), [avatarRevision, setAvatarRevision] = useState(0)
   const [draft, setDraft] = useState<ProfileValues | null>(null)
   const editButton = useRef<HTMLButtonElement>(null)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    if (result.data && (hash === '#activity-sharing' || hash === '#profile-account')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView()
+    }
+  }, [hash, key, result.data])
   useProfileAccess(result.error, owner)
   const mutation = useProfileMutation(owner, operation => { setFeedback(operation.action === 'edit' ? 'Your profile was updated.' : operation.action === 'upload' ? 'Your profile picture was updated.' : 'Your profile picture was removed.'); if (operation.action === 'edit') { setDraft(null); setEditing(false); requestAnimationFrame(() => editButton.current?.focus()) } else setAvatarRevision(value => value + 1) })
   if (result.isPending) return <div role="status" aria-label="Loading profile" className="profile-page profile-loading"><span className="sr-only">Loading profile…</span><div className="profile-identity" aria-hidden="true"><div className="profile-skeleton-avatar skeleton" /><div className="profile-identity-copy"><div className="profile-skeleton-line short skeleton" /><div className="profile-skeleton-name skeleton" /><div className="profile-skeleton-line skeleton" /></div><div className="profile-skeleton-button skeleton" /></div><div className="profile-statistics" aria-hidden="true">{[0, 1, 2].map(i => <div className="profile-stat skeleton" key={i} />)}</div><div className="profile-details-grid" aria-hidden="true"><div className="profile-skeleton-panel skeleton" /><div className="profile-skeleton-panel skeleton" /></div></div>

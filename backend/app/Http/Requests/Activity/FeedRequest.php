@@ -18,7 +18,7 @@ class FeedRequest extends ReadActivityPrivacyRequest
         return ['kind' => ['sometimes', 'required', 'string', 'in:review,rating,collection'],
             'per_page' => ['sometimes', 'required', 'integer', 'between:1,50'],
             'cursor' => ['sometimes', 'required', 'string', 'max:31', function (string $attribute, mixed $value, Closure $fail): void {
-                if (! is_string($value) || ActivityCursor::decode($value) === null) {
+                if (! is_string($value) || ActivityCursor::decode($value, $this->routeIs('activity.everyone')) === null) {
                     $fail('The cursor is invalid.');
                 }
             }]];
@@ -38,6 +38,6 @@ class FeedRequest extends ReadActivityPrivacyRequest
 
     public function boundary(): ?string
     {
-        return $this->has('cursor') ? ActivityCursor::decode($this->validated('cursor')) : null;
+        return $this->has('cursor') ? ActivityCursor::decode($this->validated('cursor'), $this->routeIs('activity.everyone')) : null;
     }
 }

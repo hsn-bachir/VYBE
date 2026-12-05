@@ -12,7 +12,7 @@ class GeoapifyClient
 
     public function cinemas(array $city): array
     {
-        return Cache::remember('cinemas:places:v1:'.$city['id'], 3600, function () use ($city): array {
+        $nearby = function () use ($city): array {
             $latitude = $city['latitude'];
             $longitude = $city['longitude'];
             try {
@@ -57,10 +57,12 @@ class GeoapifyClient
             usort($results, fn (array $a, array $b) => $a['distance_m'] <=> $b['distance_m']);
 
             return $results;
-        });
+        };
+
+        return $city['id'] === null ? $nearby() : Cache::remember('cinemas:places:v1:'.$city['id'], 3600, $nearby);
     }
 
-    public function staticMap(int $cityId, array $cinemas): string
+    public function staticMap(?int $cityId, array $cinemas): string
     {
         $markerData = array_map(fn (array $cinema) => [$cinema['latitude'], $cinema['longitude']], $cinemas);
         $cacheKey = 'cinemas:map:v1:'.$cityId.':'.hash('sha256', json_encode($markerData));

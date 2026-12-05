@@ -10,12 +10,12 @@ const text = (value: unknown): value is string | null => value === null || typeo
 const stamp = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const bigint = (value: unknown): value is string => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n
 function unavailable(): never { throw new Error('Activity response is unavailable.') }
-export function validActivityCursor(value: string | null): boolean {
+export function validActivityCursor(value: string | null, everyone = false): boolean {
   if (value === null) return true
   if (!/^[A-Za-z0-9_-]{6,31}$/.test(value)) return false
   try {
     const decoded = atob(value.replace(/-/g, '+').replace(/_/g, '/'))
-    return decoded.startsWith('v1:') && bigint(decoded.slice(3)) && btoa(decoded).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === value
+    return decoded.startsWith(everyone ? 'e1:' : 'v1:') && bigint(decoded.slice(3)) && btoa(decoded).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === value
   } catch { return false }
 }
 function identity(value: PublicProfile): PublicProfile {
@@ -50,11 +50,12 @@ function entry(value: Activity): Activity {
   return { ...common, kind: 'rating', rating: { tmdb_id: value.rating.tmdb_id, rating: value.rating.rating }, movie: movie(value.movie, value.rating.tmdb_id), metadata_status: value.metadata_status }
 }
 export const validActivityKind = (value: string | null): value is ActivityKind | null => value === null || ['review', 'rating', 'collection'].includes(value)
-export async function readActivity(subject: number | null, cursor: string | null, signal?: AbortSignal, kind: ActivityKind | null = null): Promise<ActivityPage> {
-  if (!validActivityKind(kind) || !validActivityCursor(cursor) || subject !== null && publicProfileId(String(subject)) !== subject) throw new Error('Invalid activity link.')
-  const payload = (await api.get<ActivityPage>(subject === null ? '/api/v1/me/activity' : `/api/v1/users/${subject}/activity`, { params: { per_page: 20, ...(cursor === null ? {} : { cursor }), ...(kind === null ? {} : { kind }) }, signal })).data
+export async function readActivity(subject: number | null, cursor: string | null, signal?: AbortSignal, kind: ActivityKind | null = null, everyone = false): Promise<ActivityPage> {
+  if (!validActivityKind(kind) || !validActivityCursor(cursor, everyone) || subject !== null && publicProfileId(String(subject)) !== subject) throw new Error('Invalid activity link.')
+  const path = everyone ? '/api/v1/community/activity' : subject === null ? '/api/v1/me/activity' : `/api/v1/users/${subject}/activity`
+  const payload = (await api.get<ActivityPage>(path, { params: { per_page: 20, ...(cursor === null ? {} : { cursor }), ...(kind === null ? {} : { kind }) }, signal })).data
   if (!payload || !Array.isArray(payload.data) || payload.data.length > 20 || payload.meta?.per_page !== 20 || typeof payload.meta.metadata_unavailable !== 'boolean'
-    || !(payload.meta.next_cursor === null || typeof payload.meta.next_cursor === 'string') || !validActivityCursor(payload.meta.next_cursor) || payload.meta.next_cursor !== null && payload.meta.next_cursor === cursor) return unavailable()
+    || !(payload.meta.next_cursor === null || typeof payload.meta.next_cursor === 'string') || !validActivityCursor(payload.meta.next_cursor, everyone) || payload.meta.next_cursor !== null && payload.meta.next_cursor === cursor) return unavailable()
   const entries = payload.data.map(entry)
   if (kind !== null && entries.some(item => item.kind !== kind)) return unavailable()
   if (subject !== null && entries.some(item => item.actor.id !== subject)) return unavailable()

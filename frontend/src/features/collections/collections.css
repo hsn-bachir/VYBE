@@ -40,6 +40,11 @@
 .collection-art[data-count="3"] .collection-art-poster:nth-child(3) { left: 75%; height: 75%; }
 .collection-art-empty, .collection-art-missing { display: grid; place-items: center; color: color-mix(in srgb, var(--color-primary) 50%, var(--color-muted)); font-size: 2.25rem; }
 .collection-art-empty { font-size: 3.5rem; }
+.collection-art-empty:has(img) { align-content: center; gap: .45rem; font-size: .75rem; color: var(--color-muted); }
+.collection-art-empty img { width: 38px; height: 38px; opacity: .8; }
+.collection-art-unavailable { align-content: center; gap: .25rem; font-size: 1.65rem; }
+.collection-art-unavailable small { font-size: .75rem; color: var(--color-muted); }
+.collection-card[data-system="favorites"] { border-color: color-mix(in srgb, var(--color-primary) 44%, var(--color-border)); }
 .collection-skeleton { min-height: 280px; border-radius: 12px; }
 .collection-choice-skeletons li { height: 66px; border-radius: 8px; }
 .collection-back { display: inline-block; padding-block: .75rem; }

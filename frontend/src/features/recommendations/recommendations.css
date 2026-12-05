@@ -1,22 +1,34 @@
-.for-you-page{min-width:0;padding-block:3rem}
-.for-you-intro{max-width:46rem;margin-bottom:3rem}
-.for-you-intro h1{font-size:clamp(2.8rem,7vw,5rem);line-height:1.05;margin:.7rem 0 1rem}
+.for-you-page{min-width:0;padding-block:1rem}
+.for-you-intro{max-width:46rem;margin-bottom:1.45rem}
+.for-you-intro h1{font-size:clamp(2.25rem,5vw,3.4rem);line-height:1.05;margin:.35rem 0 .55rem}
+.for-you-intro .eyebrow{margin-bottom:.6rem}
 .for-you-intro>p:not(.eyebrow),.recommendation-section .section-heading p:not(.eyebrow){color:var(--color-muted)}
-.for-you-intro .text-link{display:inline-block;margin-top:1rem}
-.recommendation-section{margin-bottom:4rem}
-.recommendation-actions{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.5rem}
-.recommendation-actions .button{font-size:.72rem;padding:.35rem .45rem;min-height:2rem}
+.for-you-intro .text-link{display:inline-block;margin-top:.65rem}
+.recommendation-section{margin-bottom:2.4rem;padding-top:1rem;border-top:1px solid var(--color-border)}
+.recommendation-section .section-heading{margin-bottom:.5rem}
+.recommendation-film-actions{margin-top:.45rem}
+.recommendation-film-actions summary{display:inline-flex;align-items:center;gap:.4rem;min-height:36px;padding:.25rem .6rem;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface);color:var(--color-muted);font-size:.76rem;cursor:pointer;list-style:none}
+.recommendation-film-actions summary::-webkit-details-marker{display:none}
+.recommendation-film-actions summary svg{width:16px;height:16px;fill:currentColor}
+.recommendation-film-actions summary:hover,.recommendation-film-actions[open] summary{color:var(--color-foreground);border-color:var(--color-primary)}
+.circle-count{margin:.45rem 0 0;color:var(--color-muted);font-size:.72rem}
+.recommendation-actions{display:grid;gap:.16rem;margin-top:.4rem;border:1px solid var(--color-border);border-radius:.65rem;padding:.25rem;background:var(--color-surface)}
+.recommendation-actions .button{justify-content:flex-start;text-align:left;font-size:.74rem;padding:.35rem .5rem;min-height:2rem}
 .recommendation-actions p{font-size:.8rem}
-.weather-picker{margin-bottom:4rem;min-width:0}
-.weather-picker .section-heading p:not(.eyebrow){color:var(--color-muted);max-width:42rem}
-.weather-search{display:flex;align-items:end;flex-wrap:wrap;gap:1rem;margin:1.4rem 0 1rem;max-width:40rem}
-.weather-search .field{flex:1 1 16rem;min-width:0}
-.weather-search .button{margin-bottom:.15rem}
-.weather-city-results{margin:1rem 0 2rem}
-.weather-city-results ul{list-style:none;display:flex;flex-wrap:wrap;gap:.65rem;margin:.7rem 0 0;padding:0}
-.weather-city-results button{border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-foreground);padding:.65rem .9rem;cursor:pointer}
-.weather-city-results button:hover,.weather-city-results button:focus-visible{border-color:var(--color-primary);outline-color:var(--color-primary)}
+.weather-picker{margin-bottom:1.5rem;min-width:0}
 .weather-results{margin-top:2rem}
 .weather-attribution{font-size:.78rem}
 .weather-attribution a{color:var(--color-primary);text-decoration:underline}
-@media(max-width:600px){.for-you-page{padding-block:2rem}.for-you-intro{margin-bottom:2rem}.recommendation-section{margin-bottom:2.5rem}}
+.surprise-action { margin: -.45rem 0 1.25rem; }
+.surprise-action > .button { gap: .48rem; }
+.surprise-action > p { margin: .45rem 0 0; color: var(--color-muted); }
+.surprise-dialog { width: min(475px, calc(100% - 1.5rem)); }
+.surprise-movie { display: grid; grid-template-columns: minmax(85px, 32%) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.surprise-poster { aspect-ratio: 2 / 3; border-radius: .65rem; overflow: hidden; }
+.surprise-movie h3 { font-size: clamp(1.15rem, 3vw, 1.55rem); line-height: 1.15; overflow-wrap: anywhere; }
+.surprise-movie .eyebrow { margin-bottom: .45rem; }
+.surprise-movie p:not(.eyebrow) { color: var(--color-muted); font-size: .88rem; margin-top: .5rem; }
+.surprise-meta, .surprise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.surprise-meta { margin-top: .35rem; font-size: .8rem; color: var(--color-muted); }
+.surprise-actions { margin-top: 1rem; }
+@media(max-width:600px){.for-you-page{padding-block:.75rem}.for-you-intro{margin-bottom:1.4rem}.recommendation-section{margin-bottom:1.8rem}}

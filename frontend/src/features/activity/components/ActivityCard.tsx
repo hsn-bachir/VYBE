@@ -12,7 +12,8 @@ export function ActivityCard({ activity }: { activity: Activity }) {
   const action = activity.kind === 'review' ? 'shared a review' : activity.kind === 'rating' ? 'rated a movie' : 'published a collection'
   return <article className="activity-card">
     <header className="activity-card-heading"><Avatar username={activity.actor.username} url={activity.actor.avatar_url} />
-      <div><Link to={`/users/${activity.actor.id}`} state={{ publicProfileFrom: location.pathname + location.search }}>@{activity.actor.username}</Link><p>{action} · <time dateTime={activity.occurred_at}>{new Date(activity.occurred_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></p></div>
+      <div><Link to={`/users/${activity.actor.id}`} state={{ publicProfileFrom: location.pathname + location.search }}>@{activity.actor.username}</Link>
+        <p>{action} · <time dateTime={activity.occurred_at}>{new Date(activity.occurred_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time></p></div>
     </header>
     {activity.kind === 'collection' ? <ul className="activity-collection"><CollectionCard collection={activity.collection} publicView /></ul>
       : <div className="activity-movie-row"><ul className="activity-movie">{activity.movie ? <MovieCard movie={activity.movie} />

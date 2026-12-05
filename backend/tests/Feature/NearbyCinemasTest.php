@@ -65,6 +65,21 @@ class NearbyCinemasTest extends TestCase
         $this->actingAs($user)->getJson($url)->assertForbidden();
     }
 
+    public function test_device_list_and_map_use_the_rounded_origin_without_geocoding(): void
+    {
+        $this->fake([$this->feature('a', 'Cinema A')]);
+        $device = ['latitude' => 33.8938, 'longitude' => 35.5018];
+        $this->actingAs(User::factory()->create())->postJson('/api/v1/me/cinemas', $device)
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('data.city.id', null)
+            ->assertJsonPath('data.cinemas.0.distance_m', 0);
+        $this->postJson('/api/v1/me/cinemas/map', $device)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->postJson('/api/v1/me/cinemas/map', ['latitude' => 0, 'longitude' => -181])->assertUnprocessable();
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'geocoding-api.open-meteo.com'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.geoapify.com/v2/places')
+            && $request['filter'] === 'circle:35.502,33.894,12000');
+        Http::assertSentCount(3);
+    }
+
     public function test_filters_invalid_duplicate_and_distant_venues_and_caches_shared_results(): void
     {
         $features = [$this->feature('a', 'Cinema A'), $this->feature('a', 'Cinema A duplicate'),

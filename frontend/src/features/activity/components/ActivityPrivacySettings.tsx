@@ -20,7 +20,7 @@ export function ActivityPrivacySettings({ owner }: { owner: number }) {
   useLibraryAccessError(result.error, owner)
   const failure = result.isError ? activityFailure(result.error) : null
   return <section className="activity-privacy" aria-labelledby="activity-privacy-title"><p className="eyebrow">Your choice, always</p><h2 id="activity-privacy-title">Activity sharing</h2>
-    <p id="activity-audience"><strong>Shared reviews, ratings and collections are public.</strong> They appear in your followers’ activity feeds and on your public profile, visible to everyone—including signed-out visitors. The watched setting applies only to followers’ Circle recommendations.</p>
+    <p id="activity-audience"><strong>Shared reviews, ratings and collections are public.</strong> They appear in Community’s For Everyone feed and on your public profile, visible to everyone—including signed-out visitors. Followers also see them in Following. The watched setting applies only to followers’ Circle recommendations.</p>
     <p className="text-muted">All categories start off. Enabling shares only future qualifying actions, never historical activity. Turning a category off removes its existing activity entries; turning it back on does not restore them. Original reviews, ratings and collection visibility stay unchanged.</p>
     {failure ? <div role="alert"><p>{failure.message}</p>{failure.retry && <Button onClick={() => void result.refetch()}>Retry privacy settings</Button>}</div>
       : result.isPending ? <p role="status">Loading sharing preferences…</p>

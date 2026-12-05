@@ -1,0 +1,40 @@
+.movie-carousel { min-width: 0; }
+.movie-carousel-controls { display: flex; justify-content: flex-end; gap: .5rem; margin-bottom: .5rem; }
+.movie-carousel-controls button {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-foreground);
+  transition: background-color var(--duration-quick), border-color var(--duration-quick);
+}
+.movie-carousel-controls button:hover:not(:disabled) { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface)); }
+.movie-carousel-controls button:disabled { opacity: .38; cursor: default; }
+.movie-carousel-controls svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.movie-carousel-window { position: relative; min-width: 0; }
+.movie-carousel-window::before, .movie-carousel-window::after {
+  content: ''; position: absolute; z-index: 2; inset-block: 0; width: clamp(12px, 2.5vw, 34px);
+  pointer-events: none; opacity: 0; transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.movie-carousel-window::before { left: 0; background: linear-gradient(to right, var(--color-background), transparent); }
+.movie-carousel-window::after { right: 0; background: linear-gradient(to left, var(--color-background), transparent); }
+.movie-carousel[data-previous="true"] .movie-carousel-window::before,
+.movie-carousel[data-next="true"] .movie-carousel-window::after { opacity: .86; }
+.movie-carousel-track {
+  --carousel-columns: 6;
+  --carousel-gap: clamp(.65rem, 1.1vw, 1.25rem);
+  display: grid; grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--carousel-columns) - 1) * var(--carousel-gap)) / var(--carousel-columns));
+  align-items: start; gap: var(--carousel-gap); overflow-x: auto;
+  list-style: none; padding: .2rem .15rem .65rem; margin: 0;
+  scroll-snap-type: x mandatory; scroll-padding-inline: .15rem; overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.movie-carousel-track::-webkit-scrollbar { display: none; }
+.movie-carousel-track:focus:not(:focus-visible) { outline: none; }
+.movie-carousel-track:focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; border-radius: .4rem; }
+.movie-carousel-track > li { min-width: 0; scroll-snap-align: start; }
+.movie-carousel-loading .movie-carousel-track { overflow: hidden; }
+@media (max-width: 1199px) { .movie-carousel-track { --carousel-columns: 4; } }
+@media (max-width: 899px) { .movie-carousel-track { --carousel-columns: 3; } }
+@media (max-width: 599px) { .movie-carousel-track { --carousel-columns: 2; } }
+@media (prefers-reduced-motion: reduce) {
+  .movie-carousel-window::before, .movie-carousel-window::after, .movie-carousel-controls button { transition: none; }
+}

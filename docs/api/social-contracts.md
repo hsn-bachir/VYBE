@@ -483,6 +483,12 @@ Rows are ordered by activity ID descending and queried below the exclusive curso
 
 The next cursor is based on the last original scanned eligible candidate, not the last serialized survivor. Revalidation may shorten or empty a page. If the initial lookahead showed more candidates, an empty filtered page still carries a valid next cursor. There is no refill loop or unbounded additional provider request.
 
+### M8.5.1 Community feed
+
+`GET /api/v1/community/activity` is guest-readable under `community-read` with `Cache-Control: no-store, private`. It accepts `per_page`, `cursor` and optional `kind=review|rating|collection` and returns the existing activity projection. The same actor eligibility, consent and current source visibility checks run across all actors and repeat after Catalog enrichment. Watches are used only for the separately opted-in Circle recommendations.
+
+Community uses a canonical base64url `e1:<activity ID>` cursor. Following and profile retain their `v1:<activity ID>` cursors. A cursor from one version is rejected by the other. The SPA mounts only the selected feed, with scope-specific routes and query keys. Activity edits and withdrawals also invalidate the Community read cache.
+
 ### Shared SQL authorization and fresh projections
 
 `ActivityReadService` keeps reads separate from transactional recording. One shared query joins activity, actor and current settings, with type-specific source joins. Actor must be currently active/restricted, verified and not pending; corresponding sharing must be true; index and source must still exist with exact kind/source ownership. Missing settings disable sharing. Reviews require current `visibility=visible`; ratings require current 1-5 source values; collections require public visibility and null system key, excluding Favorites and every other system collection. Private feed adds a current session-viewer follow EXISTS condition; public activity scopes the actor to the validated subject. All source/actor/category/follow filtering happens **before pagination**, not only in serialization. No historical source reconstruction/backfill.

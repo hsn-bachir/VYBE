@@ -11,6 +11,13 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ActivityController extends Controller
 {
+    public function everyone(FeedRequest $request, ActivityReadService $service): AnonymousResourceCollection
+    {
+        $result = $service->everyone((int) $request->validated('per_page', 20), $request->boundary(), $request->validated('kind'));
+
+        return ActivityResource::collection($result['entries'])->additional(['meta' => $result['meta']]);
+    }
+
     public function following(FeedRequest $request, ActivityReadService $service): AnonymousResourceCollection
     {
         $result = $service->following($request->user(), (int) $request->validated('per_page', 20), $request->boundary(), $request->validated('kind'));

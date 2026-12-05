@@ -43,14 +43,14 @@ export function PeopleDiscovery({ viewer }: { viewer: number }) {
       {error && <p role="alert">{error}</p>}
     </form>
     <p className="follow-feedback" role="status">{feedback}</p>
-    {!validPeopleQuery(query) || page === null ? <MovieState title="Invalid people search"><Link to={`/activity?${peopleSearchParams(params, '')}`}>Clear search and open the first page</Link></MovieState>
+    {!validPeopleQuery(query) || page === null ? <MovieState title="Invalid people search"><Link to={`/community/people?${peopleSearchParams(params, '')}`}>Clear search and open the first page</Link></MovieState>
       : failure ? <MovieState title={failure.title} retry={failure.retry ? () => void result.refetch() : undefined}>{failure.message}</MovieState>
         : result.isPending || result.isFetching ? <p role="status">Finding VYBE members…</p>
           : result.data && <>
             {result.data.data.length ? <ul className="follow-members">{result.data.data.map(({ member, relationship }) => <li className="people-member" key={member.id}>
               <Link className="follow-member" to={`/users/${member.id}`} state={{ publicProfileFrom: location.pathname + location.search }} aria-label={`View @${member.username}’s public profile`}><Avatar username={member.username} url={member.avatar_url} /><span>@{member.username}</span></Link>
               <FollowButton viewer={viewer} id={member.id} username={member.username} relationship={relationship} onConfirmed={follow => setFeedback(`${follow ? 'Following' : 'Unfollowed'} @${member.username}.`)} />
-            </li>)}</ul> : <MovieState title={page > 1 ? 'No members on this page.' : query === null ? 'No other public members yet.' : 'No matching members.'}>Try another username prefix or clear your search.</MovieState>}
+            </li>)}</ul> : <MovieState compact title={page > 1 ? 'No members on this page.' : query === null ? 'No other public members yet.' : 'No matching members.'}>Try another username prefix or clear your search.</MovieState>}
             <MoviePagination page={page} totalPages={Math.min(10000, result.data.meta.total_pages)} preserveState pageParam="people_page" label="People pages" />
           </>}
     {page !== null && page > 1 && <Link className="text-link" to={`${location.pathname}?${first}`} state={location.state}>First people page</Link>}

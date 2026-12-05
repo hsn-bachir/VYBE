@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes, Link } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
+import { ActivityRedirect, CommunityFeed, CommunityHub, CommunityIndex, CommunityMemberView, DiscoverHub, DiscoverLocationView, HubRedirect } from './layouts/DiscoveryHubs'
+import { LegacyConcierge } from './features/concierge/ConciergeDock'
 import { AuthLayout } from './layouts/AuthLayout'
 import { LoginPage } from './features/auth/pages/LoginPage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
@@ -16,8 +18,8 @@ const CreateMovieNightPage = lazy(() => import('./features/movie-nights/pages/Cr
 const MovieNightDetailPage = lazy(() => import('./features/movie-nights/pages/MovieNightDetailPage'))
 const LibraryPage = lazy(() => import('./features/library/pages/LibraryPage'))
 const ForYouPage = lazy(() => import('./features/recommendations/ForYouPage'))
-const ConciergePage = lazy(() => import('./features/concierge/ConciergePage'))
 const NearbyCinemasPage = lazy(() => import('./features/places/NearbyCinemasPage'))
+const WeatherPicksPage = lazy(() => import('./features/recommendations/WeatherSection'))
 const FollowingActivityPage = lazy(() => import('./features/activity/pages/FollowingActivityPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/pages/NotificationsPage'))
 const LibraryOverviewPage = lazy(() => import('./features/library/pages/LibraryOverviewPage'))
@@ -53,23 +55,37 @@ export default function App() {
   return <Routes>
     <Route element={<PublicOrVerified />}><Route element={<AppLayout />}>
       <Route index element={<PopularMoviesPage />} />
-      <Route path="/discover" element={<DiscoverPage />} />
+      <Route path="/discover" element={<DiscoverHub />}>
+        <Route index element={<DiscoverPage />} />
+        <Route path="weather" element={<DiscoverLocationView kind="weather"><Suspense fallback={<VybeLoader label="Opening Weather Picks…" />}><WeatherPicksPage /></Suspense></DiscoverLocationView>} />
+        <Route path="cinemas" element={<DiscoverLocationView kind="cinemas"><Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense></DiscoverLocationView>} />
+      </Route>
+      <Route path="/community" element={<CommunityHub />}>
+        <Route index element={<CommunityIndex />} />
+        <Route path="activity" element={<ActivityRedirect />} />
+        <Route path="feed" element={<CommunityFeed />}>
+          <Route index element={<Suspense fallback={<VybeLoader label="Opening activity…" />}><FollowingActivityPage everyone /></Suspense>} />
+          <Route path="following" element={<CommunityMemberView><Suspense fallback={<VybeLoader label="Opening activity…" />}><FollowingActivityPage /></Suspense></CommunityMemberView>} />
+        </Route>
+        <Route path="people" element={<CommunityMemberView><Suspense fallback={<VybeLoader label="Discovering people…" />}><FollowingActivityPage people /></Suspense></CommunityMemberView>} />
+        <Route path="collections" element={<Suspense fallback={<VybeLoader label="Discovering collections…" />}><PublicCollectionsDiscoveryPage /></Suspense>} />
+        <Route path="movie-nights" element={<CommunityMemberView><Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense></CommunityMemberView>} />
+      </Route>
       <Route path="/users/:id" element={<Suspense fallback={<VybeLoader label="Opening public profile…" />}><PublicProfilePage /></Suspense>} />
       <Route path="/users/:id/followers" element={<Suspense fallback={<VybeLoader label="Opening followers…" />}><FollowListPage /></Suspense>} />
       <Route path="/users/:id/following" element={<Suspense fallback={<VybeLoader label="Opening following…" />}><FollowListPage /></Suspense>} />
-      <Route path="/collections" element={<Suspense fallback={<VybeLoader label="Discovering collections…" />}><PublicCollectionsDiscoveryPage /></Suspense>} />
+      <Route path="/collections" element={<HubRedirect to="/community/collections" />} />
       <Route path="/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening public collection…" />}><PublicCollectionPage /></Suspense>} />
       <Route path="/movies/:tmdbId" element={<Suspense fallback={<MovieDetailsSkeleton />}><MovieDetailsPage /></Suspense>} />
       <Route element={<RequireAuth />}>
         <Route path="/movies/:tmdbId/discussion" element={<Suspense fallback={<VybeLoader label="Opening the discussion…" />}><DiscussionRoomPage /></Suspense>} />
-        <Route path="/movie-nights" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightsPage /></Suspense>} />
+        <Route path="/movie-nights" element={<HubRedirect to="/community/movie-nights" />} />
         <Route path="/movie-nights/new" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><CreateMovieNightPage /></Suspense>} />
         <Route path="/movie-nights/:nightId" element={<Suspense fallback={<VybeLoader label="Opening movie nights…" />}><MovieNightDetailPage /></Suspense>} />
         <Route path="/notifications" element={<Suspense fallback={<VybeLoader label="Opening notifications…" />}><NotificationsPage /></Suspense>} />
-        <Route path="/activity" element={<Suspense fallback={<VybeLoader label="Opening following activity…" />}><FollowingActivityPage /></Suspense>} />
+        <Route path="/activity" element={<ActivityRedirect />} />
         <Route path="/for-you" element={<Suspense fallback={<VybeLoader label="Finding your next story…" />}><ForYouPage /></Suspense>} />
-        <Route path="/concierge" element={<Suspense fallback={<VybeLoader label="Opening AI Concierge…" />}><ConciergePage /></Suspense>} />
-        <Route path="/cinemas" element={<Suspense fallback={<VybeLoader label="Finding nearby cinemas…" />}><NearbyCinemasPage /></Suspense>} />
+        <Route path="/concierge" element={<LegacyConcierge />} />
         <Route element={<RequireAdmin />}>
           <Route path="/admin" element={<Suspense fallback={<VybeLoader label="Opening administration…" />}><AdminPage /></Suspense>} />
           <Route path="/admin/reports" element={<Suspense fallback={<VybeLoader label="Opening reports…" />}><ReportsPage /></Suspense>} />
@@ -93,6 +109,7 @@ export default function App() {
         <Route path="/library/collections" element={<Suspense fallback={<VybeLoader label="Opening collections…" />}><CollectionsPage /></Suspense>} />
         <Route path="/library/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening collection…" />}><CollectionDetailsPage /></Suspense>} />
       </Route>
+      <Route path="/cinemas" element={<HubRedirect to="/discover/cinemas" />} />
       <Route path="*" element={<MovieState title="This scene doesn’t exist."><Link to="/">Find your way back to the movies</Link></MovieState>} />
     </Route></Route>
     <Route element={<GuestOnly />}><Route element={<AuthLayout />}>

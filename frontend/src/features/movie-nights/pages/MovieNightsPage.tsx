@@ -18,8 +18,8 @@ export default function MovieNightsPage() {
   const state = dashboardState(params)
   const permissions = nightPermissions(auth.data, access.data)
   return <section className="movie-nights-page" aria-labelledby="movie-nights-heading">
-    <AnimatedContent trigger="mount" distance={18} className="night-heading">
-      <div><p className="eyebrow">Good films. Better company.</p><h1 id="movie-nights-heading">Movie nights<span className="accent-period">.</span></h1><p>Make a little room for a great film and your favorite people.</p></div>
+    <AnimatedContent trigger="mount" distance={18} className="hub-section-heading night-dashboard-heading">
+      <h2 id="movie-nights-heading">Movie Nights</h2>
       {permissions.create && <Link className="button primary" to="/movie-nights/new"><span aria-hidden="true">＋</span> Create Movie Night</Link>}
     </AnimatedContent>
     <nav className="night-views" aria-label="Movie Night views">
@@ -43,7 +43,7 @@ function NightsView({ page, status, params, owner }: { page: number; status: Ret
   return <>
     <div className="night-toolbar"><p>Nights you host and invitations you’ve accepted.</p><nav className="night-filters" aria-label="Event status">{nightStatusFilters.map(filter => <Link key={filter} to={dashboardTarget(params, { status: filter })} aria-current={status === filter ? 'page' : undefined}>{filter[0].toUpperCase() + filter.slice(1)}</Link>)}</nav></div>
     {result.isPending ? <LoadingNights /> : result.isError ? <MovieState title="Your movie nights are taking an intermission." retry={() => void result.refetch()}>{movieNightError(result.error).message}</MovieState>
-      : result.data.data.length === 0 ? <MovieState title={page > 1 ? 'No movie nights on this page.' : status !== 'all' ? 'No movie nights with this status.' : 'Your next movie night starts here.'}>{page > 1 ? <Link to={dashboardTarget(params, { page: 1 })}>Go to the first page</Link> : status !== 'all' ? <Link to={dashboardTarget(params, { status: 'all' })}>See all your movie nights</Link> : 'Create a night or visit Invitations to accept an invitation.'}</MovieState>
+      : result.data.data.length === 0 ? <MovieState compact title={page > 1 ? 'No movie nights on this page.' : status !== 'all' ? 'No movie nights with this status.' : 'Your next movie night starts here.'}>{page > 1 ? <Link to={dashboardTarget(params, { page: 1 })}>Go to the first page</Link> : status !== 'all' ? <Link to={dashboardTarget(params, { status: 'all' })}>See all your movie nights</Link> : 'Create a night or visit Invitations to accept an invitation.'}</MovieState>
         : <ul className="night-grid" aria-label="Your movie nights">{result.data.data.map(night => <MovieNightCard key={night.id} night={night} owner={owner} />)}</ul>}
     {result.data && !result.isError && <MoviePagination page={page} totalPages={Math.min(10000, result.data.meta.total_pages)} />}
   </>
@@ -53,7 +53,7 @@ function InvitationsView({ page, owner }: { page: number; owner: number }) {
   return <>
     <div className="night-toolbar"><div><h2>There’s a seat for you.</h2><p>Pending and declined invitations, across all event statuses.</p></div></div>
     {result.isPending ? <LoadingNights /> : result.isError ? <MovieState title="Your invitations are taking an intermission." retry={() => void result.refetch()}>{movieNightError(result.error).message}</MovieState>
-      : result.data.data.length === 0 ? <MovieState title={page > 1 ? 'No invitations on this page.' : 'No pending or declined invitations.'}>{page > 1 ? <Link to="/movie-nights?view=invitations">Go to the first page</Link> : 'Pending and declined invitations appear here. Accepted events are in My Movie Nights.'}</MovieState>
+      : result.data.data.length === 0 ? <MovieState compact title={page > 1 ? 'No invitations on this page.' : 'No pending or declined invitations.'}>{page > 1 ? <Link to="/movie-nights?view=invitations">Go to the first page</Link> : 'Pending and declined invitations appear here. Accepted events are in My Movie Nights.'}</MovieState>
         : <ul className="night-grid" aria-label="Received invitations">{result.data.data.map(invitation => <MovieNightCard key={invitation.id} night={invitation.movie_night} owner={owner} rsvp={invitation.rsvp_status} />)}</ul>}
     {result.data && !result.isError && <MoviePagination page={page} totalPages={Math.min(10000, result.data.meta.total_pages)} />}
     <p className="night-inbox-note">Accepted invitations move to My Movie Nights. Declined invitations stay here.</p>

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ConciergeController;
+use App\Http\Controllers\Api\V1\ConciergeTranscriptionController;
 use App\Http\Controllers\Api\V1\DiscussionModerationController;
 use App\Http\Controllers\Api\V1\DiscussionRoomController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -60,6 +61,8 @@ Route::get('v1/users/{id}', PublicProfileController::class)
 
 Route::get('v1/users/{id}/activity', [ActivityController::class, 'profile'])
     ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('activity.profile');
+Route::get('v1/community/activity', [ActivityController::class, 'everyone'])
+    ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('activity.everyone');
 
 Route::get('v1/users/{id}/reviews', PublicProfileReviewController::class)
     ->middleware([PreventAuthCaching::class, 'throttle:community-read'])->name('public-profile-reviews.index');
@@ -180,10 +183,11 @@ Route::prefix('v1/me')->withoutMiddleware(EnsureFrontendRequestsAreStateful::cla
         Route::get('recommendations', RecommendationController::class)->middleware('throttle:library-read');
         Route::get('recommendations/social', SocialRecommendationController::class)->middleware('throttle:library-read');
         Route::post('movie-concierge', ConciergeController::class)->middleware('throttle:movie-concierge');
+        Route::post('movie-concierge/transcribe', ConciergeTranscriptionController::class)->middleware('throttle:concierge-transcription');
         Route::get('weather/cities', [WeatherSuggestionController::class, 'cities'])->middleware('throttle:library-read');
-        Route::get('weather/suggestions', [WeatherSuggestionController::class, 'suggestions'])->middleware('throttle:library-read');
-        Route::get('cinemas', [NearbyCinemaController::class, 'index'])->middleware('throttle:library-read');
-        Route::get('cinemas/map', [NearbyCinemaController::class, 'map'])->middleware('throttle:library-read');
+        Route::match(['GET', 'POST'], 'weather/suggestions', [WeatherSuggestionController::class, 'suggestions'])->middleware('throttle:library-read');
+        Route::match(['GET', 'POST'], 'cinemas', [NearbyCinemaController::class, 'index'])->middleware('throttle:library-read');
+        Route::match(['GET', 'POST'], 'cinemas/map', [NearbyCinemaController::class, 'map'])->middleware('throttle:library-read');
         foreach (['watchlist', 'watched'] as $library) {
             Route::get($library, [LibraryController::class, 'index'])->defaults('library', $library)->middleware('throttle:library-read');
             Route::post($library, [LibraryController::class, 'store'])->defaults('library', $library)->middleware('throttle:library-write');
