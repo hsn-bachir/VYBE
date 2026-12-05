@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\UserFollow;
+use Illuminate\Cache\RedisStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SocialRecommendationsTest extends TestCase
@@ -20,6 +23,12 @@ class SocialRecommendationsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Database rollback does not remove public movie summaries from Redis.
+        // Give each test its own cache namespace while preserving real Redis behavior.
+        $store = Cache::getStore();
+        if ($store instanceof RedisStore) {
+            $store->setPrefix($store->getPrefix().'social-recommendations-'.Str::uuid().'-');
+        }
         config(['movie_catalog.url' => 'http://catalog.test', 'movie_catalog.token' => 'test-token']);
         Http::preventStrayRequests();
     }
