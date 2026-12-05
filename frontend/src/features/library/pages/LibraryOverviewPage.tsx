@@ -8,7 +8,6 @@ import { collectionError } from '../../collections/api/collectionsApi'
 import { collectionsOptions } from '../../collections/hooks/useCollections'
 import type { Collection } from '../../collections/types/collection.types'
 import { libraryError } from '../api/libraryApi'
-import { LibraryHeader } from '../components/LibraryHeader'
 import { libraryOptions, useLibraryAccessError } from '../hooks/useLibrary'
 import type { LibraryResponse } from '../types/library.types'
 import '../../collections/collections.css'
@@ -31,7 +30,6 @@ export default function LibraryOverviewPage() {
   const favorite = collections.data?.data.find(item => item.system_key === 'favorites')
   useLibraryAccessError(watchlist.error ?? watched.error ?? collections.error, owner)
   return <section className="personal-library library-overview">
-    <LibraryHeader />
     <div className="section-heading collection-section-heading"><div><h2>Your library, in stories<span className="accent-period">.</span></h2><p>Favorites, plans, memories, and collections made by you.</p></div><Link className="button" to="/library/collections">Manage collections</Link></div>
     <ul className="collection-grid library-overview-grid">
       {favorite ? <CollectionCard collection={favorite} /> : collections.isPending && <CollectionCardSkeleton label="Loading Favorites" />}

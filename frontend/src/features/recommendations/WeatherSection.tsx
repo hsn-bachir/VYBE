@@ -8,7 +8,6 @@ import { useConciergeSession } from '../concierge/session'
 import { LocationPicker } from '../places/LocationPicker'
 import { weatherOptions, type WeatherSuggestions } from './weather'
 import './recommendations.css'
-import { DiscoverTabs } from '../../layouts/DiscoveryHubs'
 
 export function WeatherSuggestionResults({ data, pending, error, retry }: {
   data?: WeatherSuggestions; pending: boolean; error: boolean; retry: () => void
@@ -32,11 +31,8 @@ export function WeatherSection({ owner }: { owner: number }) {
   const { selection } = shared
   const suggestions = useQuery(weatherOptions(owner, selection?.city?.id ?? 0, selection?.device))
   useLibraryAccessError(suggestions.error, owner)
-  return <section className="weather-picker" aria-labelledby="weather-picker-title">
-    <header className="hub-heading"><h1 id="weather-picker-title">Weather Picks<span className="accent-period">.</span></h1>
-      <p>Find a film for the forecast. Your location is held for this session.</p></header>
-    <DiscoverTabs />
-    <LocationPicker owner={owner} />
+  return <section className="weather-picker" aria-label="Weather Picks">
+    <LocationPicker owner={owner} description="Find a film for the forecast. Your location is held for this session." />
     {selection && <WeatherSuggestionResults data={suggestions.data} pending={suggestions.isPending} error={suggestions.isError} retry={() => void suggestions.refetch()} />}
     {selection && shared.canUseConcierge && <Button type="button" className="compact ghost" onClick={shared.openConcierge}>Ask Concierge about the weather</Button>}
   </section>

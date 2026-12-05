@@ -112,3 +112,15 @@
 .discovery-active { margin: .75rem 0 1rem; }
 @media (max-width: 899px) { .discovery-filter-groups { grid-template-columns: 1fr; gap: 1rem; } .discovery-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) { .discovery-categories { margin-top: 1rem; } .discovery-filter-content { padding: 1rem; } .discovery-sort select { min-width: 0 !important; width: 170px !important; } .discovery-filter-groups { grid-template-columns: 1fr; } .discovery-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .discovery-filter-panel summary .filter-count { display: inline-grid; } }
+
+/* The three tabs share the same parent hero and search-panel dimensions. */
+.discover-hub .discover-intro { padding-top: 0; }
+.discover-hub .spotlight-card.discover-search-panel { margin-top: 0; width: 100%; box-sizing: border-box; }
+.discover-search-panel.location-picker .location-search { margin-top: 1rem; }
+.discover-search-panel.location-picker .location-search input { background: color-mix(in srgb, var(--color-background) 70%, transparent); }
+.discover-hub .nearby-cinemas-page { padding-top: 0; }
+.discover-hub .discover-location-preview { margin-top: 0; }
+@media (max-width: 599px) {
+  .discover-search-panel.location-picker .location-search .field { flex-basis: 100%; }
+  .discover-search-panel.location-picker .location-search > .button { flex: 1 1 auto; }
+}

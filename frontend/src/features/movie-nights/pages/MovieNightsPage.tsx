@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import AnimatedContent from '../../../components/react-bits/AnimatedContent'
+import { SlidingNavigation } from '../../../components/navigation/SecondaryNavigation'
 import { useAuth } from '../../auth/hooks/useAuth'
 import { useAccess } from '../../auth/hooks/useAccess'
 import { MoviePagination } from '../../movies/components/MoviePagination'
@@ -18,14 +18,14 @@ export default function MovieNightsPage() {
   const state = dashboardState(params)
   const permissions = nightPermissions(auth.data, access.data)
   return <section className="movie-nights-page" aria-labelledby="movie-nights-heading">
-    <AnimatedContent trigger="mount" distance={18} className="hub-section-heading night-dashboard-heading">
+    <div className="hub-section-heading night-dashboard-heading">
       <h2 id="movie-nights-heading">Movie Nights</h2>
       {permissions.create && <Link className="button primary" to="/movie-nights/new"><span aria-hidden="true">＋</span> Create Movie Night</Link>}
-    </AnimatedContent>
-    <nav className="night-views" aria-label="Movie Night views">
+    </div>
+    <SlidingNavigation label="Movie Night views">
       <Link to={dashboardTarget(params, { view: 'nights' })} aria-current={state.view === 'nights' ? 'page' : undefined}>My Movie Nights</Link>
       <Link to={dashboardTarget(params, { view: 'invitations' })} aria-current={state.view === 'invitations' ? 'page' : undefined}>Invitations</Link>
-    </nav>
+    </SlidingNavigation>
     {access.data?.account_status === 'restricted' && <p className="night-notice" role="status">You can view your movie nights and invitations. Creating events is unavailable while your account is restricted.</p>}
     {!state.valid ? <MovieState title="That view is out of frame."><Link to="/movie-nights">Return to Movie Nights</Link></MovieState>
       : access.isPending ? <MovieState title="Checking your access…">Your movie nights will be here in a moment.</MovieState>
