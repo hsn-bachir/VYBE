@@ -1,22 +1,23 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import { authKey } from '../features/auth/hooks/useAuth'
 import { postAuthPath } from '../features/auth/guards/access'
-import { DiscoverLocationView } from './DiscoveryHubs'
+import { DiscoverHub, DiscoverLocationView } from './DiscoveryHubs'
 
 it.each(['weather', 'cinemas'] as const)('keeps the %s tab selected for guests and renders the protected content only for verified sessions', kind => {
   const client = new QueryClient()
   const render = () => renderToStaticMarkup(<QueryClientProvider client={client}>
-    <MemoryRouter initialEntries={['/discover/' + kind]}><DiscoverLocationView kind={kind}>
+    <MemoryRouter initialEntries={['/discover/' + kind]}><Routes><Route path="/discover" element={<DiscoverHub />}><Route path={kind} element={<DiscoverLocationView kind={kind}>
       <p>Protected location panel</p>
-    </DiscoverLocationView></MemoryRouter>
+    </DiscoverLocationView>} /></Route></Routes></MemoryRouter>
   </QueryClientProvider>)
   client.setQueryData(authKey, null)
   const preview = render()
   const label = kind === 'weather' ? 'Weather Picks' : 'Nearby Cinemas'
-  expect(preview).toContain('<h1>' + label)
+  expect(preview).toContain('<h1 id="discover-title">Find your next')
+  expect(preview.match(/id="discover-title"/g)).toHaveLength(1)
   expect(preview).toMatch(new RegExp('aria-current="page"[^>]*>' + label))
   expect(preview).toContain('href="/login"')
   expect(preview).not.toContain('Protected location panel')

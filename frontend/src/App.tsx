@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes, Link } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
-import { ActivityRedirect, CommunityFeed, CommunityHub, CommunityIndex, CommunityMemberView, DiscoverHub, DiscoverLocationView, HubRedirect } from './layouts/DiscoveryHubs'
+import { ActivityRedirect, CommunityFeed, CommunityHub, CommunityIndex, CommunityMemberView, DiscoverHub, DiscoverLocationView, HubRedirect, LibraryHub } from './layouts/DiscoveryHubs'
 import { LegacyConcierge } from './features/concierge/ConciergeDock'
 import { AuthLayout } from './layouts/AuthLayout'
 import { LoginPage } from './features/auth/pages/LoginPage'
@@ -103,11 +103,13 @@ export default function App() {
         </Route>
         <Route path="/profile" element={<Suspense fallback={<VybeLoader label="Opening your profile…" />}><ProfilePage /></Suspense>} />
         {import.meta.env.VITE_AUTH_IDENTITY_PROVIDER === 'firebase' && <Route path="/account/connections" element={<Suspense fallback={<VybeLoader label="Opening account connections…" />}><ProviderConnectionsPage /></Suspense>} />}
-        <Route path="/library" element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryOverviewPage /></Suspense>} />
-        <Route path="/library/watchlist" element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryPage key="watchlist" kind="watchlist" /></Suspense>} />
-        <Route path="/library/watched" element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryPage key="watched" kind="watched" /></Suspense>} />
-        <Route path="/library/collections" element={<Suspense fallback={<VybeLoader label="Opening collections…" />}><CollectionsPage /></Suspense>} />
-        <Route path="/library/collections/:id" element={<Suspense fallback={<VybeLoader label="Opening collection…" />}><CollectionDetailsPage /></Suspense>} />
+        <Route path="/library" element={<LibraryHub />}>
+          <Route index element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryOverviewPage /></Suspense>} />
+          <Route path="watchlist" element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryPage key="watchlist" kind="watchlist" /></Suspense>} />
+          <Route path="watched" element={<Suspense fallback={<VybeLoader label="Opening your library…" />}><LibraryPage key="watched" kind="watched" /></Suspense>} />
+          <Route path="collections" element={<Suspense fallback={<VybeLoader label="Opening collections…" />}><CollectionsPage /></Suspense>} />
+          <Route path="collections/:id" element={<Suspense fallback={<VybeLoader label="Opening collection…" />}><CollectionDetailsPage /></Suspense>} />
+        </Route>
       </Route>
       <Route path="/cinemas" element={<HubRedirect to="/discover/cinemas" />} />
       <Route path="*" element={<MovieState title="This scene doesn’t exist."><Link to="/">Find your way back to the movies</Link></MovieState>} />

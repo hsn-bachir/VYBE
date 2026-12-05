@@ -11,7 +11,6 @@ import { cinemaMapOptions, cinemaOptions, cinemaSelectionKey, type Cinema, type 
 import { useConciergeSession } from '../concierge/session'
 import { googleMapsUrls } from './googleMapsUrls'
 import './nearbyCinemas.css'
-import { DiscoverTabs } from '../../layouts/DiscoveryHubs'
 
 export function CinemaMapView({ pending, error, url, retry, onImageError }: {
   pending: boolean; error: boolean; url: string | null; retry: () => void; onImageError: () => void
@@ -99,10 +98,7 @@ function NearbyCinemasContent({ owner }: { owner: number }) {
   const invalid = cinemas.error instanceof AxiosError && cinemas.error.response?.status === 404
   const rateLimited = cinemas.error instanceof AxiosError && cinemas.error.response?.status === 429
   return <div className="nearby-cinemas-page">
-    <header className="hub-heading cinema-intro"><h1>Nearby Cinemas<span className="accent-period">.</span></h1>
-      <p>Find a cinema near you or explore venues in another city.</p></header>
-    <DiscoverTabs />
-    <LocationPicker owner={owner} />
+    <LocationPicker owner={owner} description="Find a cinema near you or explore venues in another city." />
     <p className="cinema-credits">City search: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> and <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>.</p>
     {selection && <CinemaResults key={device ? JSON.stringify(device) : cityId} result={cinemas.data} pending={cinemas.isPending}
       error={cinemas.isError} invalid={invalid} rateLimited={rateLimited} retry={() => void cinemas.refetch()} owner={owner} cityId={cityId} device={device} />}

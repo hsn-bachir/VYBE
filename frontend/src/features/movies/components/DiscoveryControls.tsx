@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { SlidingNavigation } from '../../../components/navigation/SecondaryNavigation'
 import { Button } from '../../../components/ui/Button'
 import { categories, defaultSort, discoveryParams, genres, sorts, type DiscoveryFilters } from '../lib/discovery'
 
@@ -6,7 +7,7 @@ const languages = [['en', 'English'], ['ar', 'Arabic'], ['fr', 'French'], ['es',
 
 export function DiscoveryCategories({ filters }: { filters: DiscoveryFilters }) {
   const category = filters.category ?? 'popular'
-  return <nav className="discovery-categories" aria-label="Browse categories">{categories.map(([value, label]) => <Link key={value} aria-current={category === value ? 'page' : undefined} to={`/discover?${discoveryParams({ ...filters, category: value, sort: value === 'trending' ? undefined : defaultSort(value), runtime_min: value === 'trending' ? undefined : filters.runtime_min, runtime_max: value === 'trending' ? undefined : filters.runtime_max })}`}>{label}</Link>)}</nav>
+  return <SlidingNavigation className="discovery-categories" label="Browse categories" variant="chips">{categories.map(([value, label]) => <Link key={value} aria-current={category === value ? 'page' : undefined} to={`/discover?${discoveryParams({ ...filters, category: value, sort: value === 'trending' ? undefined : defaultSort(value), runtime_min: value === 'trending' ? undefined : filters.runtime_min, runtime_max: value === 'trending' ? undefined : filters.runtime_max })}`}>{label}</Link>)}</SlidingNavigation>
 }
 
 export function DiscoveryControls({ filters, params, onChange }: { filters: DiscoveryFilters; params: URLSearchParams; onChange: (params: URLSearchParams) => void }) {

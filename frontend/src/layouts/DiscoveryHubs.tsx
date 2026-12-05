@@ -3,9 +3,27 @@ import { SecondaryNavigation } from '../components/navigation/SecondaryNavigatio
 import { activityView } from '../features/activity/hooks/activityNavigation'
 import { useAuth } from '../features/auth/hooks/useAuth'
 import symbol from '../assets/symbol.svg'
+import AnimatedContent from '../components/react-bits/AnimatedContent'
+import { LibraryHeader } from '../features/library/components/LibraryHeader'
+import '../features/movies/discover.css'
 
 export function DiscoverHub() {
-  return <div className="discover-hub"><Outlet /></div>
+  const { pathname } = useLocation()
+  return <div className="discover-hub discover-page">
+    <header className="discover-heading">
+      <AnimatedContent className="discover-copy" trigger="mount"><p className="eyebrow">Explore the unexpected</p><h1 id="discover-title">Find your next<br /><span>obsession.</span></h1><p>Every great movie starts with curiosity.</p></AnimatedContent>
+    </header>
+    <DiscoverTabs />
+    <div className="hub-view" key={pathname}><Outlet /></div>
+  </div>
+}
+
+export function LibraryHub() {
+  const { pathname } = useLocation()
+  return <div className="library-hub">
+    <LibraryHeader />
+    <div className="hub-view" key={pathname}><Outlet /></div>
+  </div>
 }
 
 export function DiscoverTabs() {
@@ -20,9 +38,6 @@ export function DiscoverLocationView({ kind, children }: { kind: 'weather' | 'ci
   if (auth.data?.email_verified_at) return children
   const weather = kind === 'weather'
   return <>
-    <header className="hub-heading"><h1>{weather ? 'Weather Picks' : 'Nearby Cinemas'}<span className="accent-period">.</span></h1>
-      <p>{weather ? 'Find a film for the forecast.' : 'Find a cinema for your next night out.'}</p></header>
-    <DiscoverTabs />
     {auth.isPending ? <p role="status">Checking your session…</p> : <section className="discover-location-preview">
       <img src={symbol} alt="" />
       <h2>{weather ? 'Movie picks inspired by the weather' : 'Cinemas, maps, and directions'}</h2>
@@ -33,6 +48,7 @@ export function DiscoverLocationView({ kind, children }: { kind: 'weather' | 'ci
 }
 
 export function CommunityHub() {
+  const { pathname } = useLocation()
   return <div className="community-hub">
     <header className="hub-heading"><h1>Community<span className="accent-period">.</span></h1>
       <p>Find people, share films, and plan a night together.</p></header>
@@ -40,7 +56,7 @@ export function CommunityHub() {
       { to: '/community/feed', label: 'Feed', includeChildren: true }, { to: '/community/people', label: 'People' },
       { to: '/community/collections', label: 'Collections' }, { to: '/community/movie-nights', label: 'Movie Nights' },
     ]} />
-    <Outlet />
+    <div className="hub-view" key={pathname.split('/')[2]}><Outlet /></div>
   </div>
 }
 
@@ -51,11 +67,12 @@ export function CommunityIndex() {
 }
 
 export function CommunityFeed() {
+  const { pathname } = useLocation()
   return <>
     <SecondaryNavigation label="Feed scope" variant="scope" items={[
       { to: '/community/feed', label: 'For Everyone' }, { to: '/community/feed/following', label: 'Following' },
     ]} />
-    <Outlet />
+    <div className="hub-view" key={pathname}><Outlet /></div>
   </>
 }
 

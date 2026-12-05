@@ -5,8 +5,9 @@ import { Input } from '../../components/ui/Input'
 import { useConciergeSession } from '../concierge/session'
 import { MovieState } from '../movies/components/MovieState'
 import { cityOptions } from '../recommendations/weather'
+import { DiscoverSearchPanel } from '../movies/components/DiscoverSearchPanel'
 
-export function LocationPicker({ owner }: { owner: number }) {
+export function LocationPicker({ owner, description }: { owner: number; description?: string }) {
   const id = useId()
   const [input, setInput] = useState('')
   const [submitted, setSubmitted] = useState('')
@@ -16,7 +17,8 @@ export function LocationPicker({ owner }: { owner: number }) {
     if (owner > 0 && !selection) requestDevice()
   }, [owner, requestDevice, selection])
 
-  return <div className="location-picker">
+  return <section className="discover-intro" aria-label="Choose a location">
+    <DiscoverSearchPanel className="location-picker" caption="SET THE SCENE" label="City search">
     <form className="location-search" aria-label="Find a location" role="search" onSubmit={event => {
       event.preventDefault()
       const query = input.trim()
@@ -36,6 +38,7 @@ export function LocationPicker({ owner }: { owner: number }) {
               : selection?.city ? 'Using the city centre of ' + selection.city.label + '.'
                 : 'Use your device location or search for a city.'}
     </p>
+    {description && <p className="search-hint">{description}</p>}
     {submitted && <div className="location-choices" aria-live="polite">
       {cities.isPending ? <p>Finding cities…</p>
         : cities.isError ? <MovieState title="City search is unavailable." retry={() => void cities.refetch()}>Please try again in a moment.</MovieState>
@@ -43,5 +46,6 @@ export function LocationPicker({ owner }: { owner: number }) {
             <li key={city.id}><Button type="button" className="ghost" onClick={() => { setSubmitted(''); selectCity(city) }}>{city.label}</Button></li>
           )}</ul> : <p>No matching cities found. Try a fuller name.</p>}
     </div>}
-  </div>
+    </DiscoverSearchPanel>
+  </section>
 }
