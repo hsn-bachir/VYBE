@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/v1/me/*') ? null : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['admin_id_token', 'admin_current_password']);
         $exceptions->report(function (PredisException $error): void {
             Log::error('Core Redis operation failed.', ['exception' => $error::class]);
         })->stop();

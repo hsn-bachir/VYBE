@@ -126,6 +126,25 @@ class MovieConciergeTest extends TestCase
             && ! str_contains($request->body(), 'Verified 550') && ! isset($request['context_movie_id']));
     }
 
+    public function test_exact_context_title_keeps_the_verified_summary_when_only_related_movies_are_needed(): void
+    {
+        config(['concierge.key' => 'fixture-key']);
+        $intent = $this->intent(['mode' => 'context_similar', 'subject' => 'Verified 441',
+            'runtime_max' => null, 'genres' => [], 'unwatched' => false]);
+        Http::fake([
+            'concierge.test/*' => Http::response(['choices' => [['message' => ['content' => json_encode($intent)]]]]),
+            'catalog.test/*/search*' => Http::response($this->catalog()),
+            'catalog.test/*/441/experience' => Http::response($this->experience(441)),
+        ]);
+        $this->actingAs(User::factory()->create(), 'web')->postJson(self::URL, [
+            'prompt' => 'Find something similar to Verified 441',
+            'context_movie_id' => 550,
+        ])->assertOk()->assertJsonPath('data.reference_movie.tmdb_id', 441)
+            ->assertJsonPath('data.reference_movie.title', 'Verified 441')
+            ->assertJsonPath('data.movies.0.tmdb_id', 442);
+        Http::assertSentCount(3);
+    }
+
     public function test_explicit_year_disambiguates_duplicate_titles_without_using_the_current_movie(): void
     {
         $older = ['title' => 'Same Name', 'release_date' => '2010-01-01'] + $this->movie(441);

@@ -90,7 +90,7 @@ class OpenMeteoClient
     private function get(string $url, array $query, bool $allowNotFound = false): ?array
     {
         try {
-            $response = Http::acceptJson()->connectTimeout(2)->timeout(5)->withoutRedirecting()->get($url, $query);
+            $response = Http::acceptJson()->connectTimeout(4)->timeout(6)->withoutRedirecting()->get($url, $query);
         } catch (ConnectionException) {
             throw new WeatherUnavailable;
         }

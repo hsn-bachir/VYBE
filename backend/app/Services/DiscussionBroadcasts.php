@@ -9,6 +9,7 @@ use App\Events\DiscussionRoomUpdated;
 use App\Jobs\DeliverDiscussionBroadcast;
 use App\Models\DiscussionMessage;
 use App\Models\DiscussionRoom;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -64,18 +65,25 @@ class DiscussionBroadcasts
             return;
         }
 
-        try {
-            DeliverDiscussionBroadcast::dispatch($event)
-                ->onConnection((string) config('discussions.realtime.queue_connection', 'database'))
-                ->onQueue((string) config('discussions.realtime.queue', 'broadcasts'))
-                ->afterCommit();
-        } catch (Throwable $exception) {
-            // Persistence remains authoritative; log identifiers only, never message bodies.
-            Log::warning('Discussion broadcast could not be queued.', [
-                'event' => $event::class,
-                'room_id' => $event->roomId,
-                'exception' => $exception::class,
-            ]);
-        }
+        DB::afterCommit(function () use ($event): void {
+            $nonce = $event instanceof DiscussionMessageCreated ? ($event->broadcastWith()['client_nonce'] ?? null) : null;
+            DiscussionTiming::mark($nonce, 'committed');
+            try {
+                DiscussionTiming::mark($nonce, 'enqueue_started');
+                DeliverDiscussionBroadcast::dispatch($event)
+                    ->onConnection((string) config('discussions.realtime.queue_connection', 'database'))
+                    ->onQueue((string) config('discussions.realtime.queue', 'broadcasts'))
+                    ->afterCommit();
+                DiscussionTiming::mark($nonce, 'enqueued');
+            } catch (Throwable $exception) {
+                DiscussionTiming::mark($nonce, 'enqueue_failed');
+                // Persistence remains authoritative; log identifiers only, never message bodies.
+                Log::warning('Discussion broadcast could not be queued.', [
+                    'event' => $event::class,
+                    'room_id' => $event->roomId,
+                    'exception' => $exception::class,
+                ]);
+            }
+        });
     }
 }

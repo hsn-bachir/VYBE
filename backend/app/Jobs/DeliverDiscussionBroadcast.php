@@ -3,7 +3,9 @@
 namespace App\Jobs;
 
 use App\Events\DiscussionBroadcastEvent;
+use App\Events\DiscussionMessageCreated;
 use App\Services\DiscussionRealtimeDeliveryGate;
+use App\Services\DiscussionTiming;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -26,12 +28,17 @@ class DeliverDiscussionBroadcast implements ShouldQueueAfterCommit
 
     public function handle(DiscussionRealtimeDeliveryGate $gate): void
     {
-        $gate->deliver($this->event->roomId, function (): void {
+        $nonce = $this->event instanceof DiscussionMessageCreated ? ($this->event->broadcastWith()['client_nonce'] ?? null) : null;
+        DiscussionTiming::mark($nonce, 'job_started');
+        $gate->deliver($this->event->roomId, function () use ($nonce): void {
+            DiscussionTiming::mark($nonce, 'reverb_started');
             Broadcast::connection('reverb')->broadcast(
                 $this->event->broadcastOn(),
                 $this->event->broadcastAs(),
                 $this->event->broadcastWith(),
             );
-        });
+            DiscussionTiming::mark($nonce, 'reverb_accepted');
+        }, $nonce);
+        DiscussionTiming::mark($nonce, 'job_completed');
     }
 }

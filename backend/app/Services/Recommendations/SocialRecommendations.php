@@ -7,6 +7,7 @@ use App\Integrations\MovieCatalog\MovieCatalogClient;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class SocialRecommendations
@@ -22,7 +23,7 @@ class SocialRecommendations
         }
 
         try {
-            $movies = array_column($this->catalog->summaries($ids)['data'], null, 'tmdb_id');
+            $movies = $this->summaries($ids);
         } catch (CatalogFailure) {
             return ['data' => [], 'meta' => ['metadata_unavailable' => true]];
         }
@@ -37,6 +38,27 @@ class SocialRecommendations
             'movie' => $movies[$row->tmdb_id],
             'watched_by' => (int) $row->watched_by,
         ])->all(), 'meta' => ['metadata_unavailable' => false]];
+    }
+
+    private function summaries(array $ids): array
+    {
+        // Each cache entry contains only public Catalog metadata. The ranked IDs,
+        // contributor counts and permission checks remain request-specific.
+        $keys = array_combine(array_map(fn (int $id) => 'circle:movie-summary:'.$id, $ids), $ids);
+        $loaded = array_filter(Cache::many(array_keys($keys)));
+        $missing = array_diff_key($keys, $loaded);
+        if ($missing !== []) {
+            $fresh = [];
+            foreach ($this->catalog->summaries(array_values($missing))['data'] as $movie) {
+                $fresh['circle:movie-summary:'.$movie['tmdb_id']] = $movie;
+            }
+            if ($fresh !== []) {
+                Cache::putMany($fresh, config('recommendations.ttl_seconds'));
+                $loaded += $fresh;
+            }
+        }
+
+        return array_column($loaded, null, 'tmdb_id');
     }
 
     private function ranked(User $viewer, CarbonInterface $since): Builder

@@ -8,9 +8,11 @@ use App\Models\User;
 use App\Observers\DiscussionRoomMemberObserver;
 use App\Observers\DiscussionUserAccessObserver;
 use App\Observers\ReviewSentimentObserver;
+use App\Services\RequestUserProvider;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Auth::provider('vybe-session-user', fn ($app, array $config) => new RequestUserProvider($app['hash'], $config['model']));
         Review::observe(ReviewSentimentObserver::class);
         DiscussionRoomMember::observe(DiscussionRoomMemberObserver::class);
         User::observe(DiscussionUserAccessObserver::class);

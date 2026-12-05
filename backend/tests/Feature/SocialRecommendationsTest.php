@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\UserFollow;
+use Illuminate\Cache\RedisStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class SocialRecommendationsTest extends TestCase
@@ -20,6 +23,12 @@ class SocialRecommendationsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Database rollback does not remove public movie summaries from Redis.
+        // Give each test its own cache namespace while preserving real Redis behavior.
+        $store = Cache::getStore();
+        if ($store instanceof RedisStore) {
+            $store->setPrefix($store->getPrefix().'social-recommendations-'.Str::uuid().'-');
+        }
         config(['movie_catalog.url' => 'http://catalog.test', 'movie_catalog.token' => 'test-token']);
         Http::preventStrayRequests();
     }
@@ -87,6 +96,10 @@ class SocialRecommendationsTest extends TestCase
         $this->assertSame([3, 1, 2], array_column(array_column($result->json('data'), 'movie'), 'tmdb_id'));
         $this->assertSame([2, 1, 1], array_column($result->json('data'), 'watched_by'));
         $this->assertSame(['movie', 'watched_by'], array_keys($result->json('data.0')));
+        $this->getJson(self::URL)->assertExactJson($result->json());
+        $this->share($first, false);
+        $this->signIn($viewer)->getJson(self::URL)->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.watched_by', 1);
         Http::assertSentCount(1);
         $this->signIn($unrelated)->getJson(self::URL)->assertExactJson(['data' => [], 'meta' => ['metadata_unavailable' => false]]);
     }

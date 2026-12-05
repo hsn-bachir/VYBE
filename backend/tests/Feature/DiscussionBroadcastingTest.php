@@ -155,9 +155,7 @@ class DiscussionBroadcastingTest extends TestCase
         try {
             [$message, $replay] = app(DiscussionRoomService::class)->send($member, $room->id, 'Hello room', $nonce);
             $this->assertFalse($replay);
-            Queue::assertPushed(DeliverDiscussionBroadcast::class, function (DeliverDiscussionBroadcast $job): bool {
-                return $job instanceof ShouldQueueAfterCommit;
-            });
+            Queue::assertNotPushed(DeliverDiscussionBroadcast::class);
             DB::commit();
         } catch (\Throwable $exception) {
             DB::rollBack();
@@ -166,6 +164,7 @@ class DiscussionBroadcastingTest extends TestCase
 
         Queue::assertPushedOn('broadcasts', DeliverDiscussionBroadcast::class, function (DeliverDiscussionBroadcast $job) use ($message): bool {
             return $job->event instanceof DiscussionMessageCreated
+                && $job instanceof ShouldQueueAfterCommit
                 && $job->event->broadcastWith()['id'] === $message->id
                 && $job->connection === 'database';
         });

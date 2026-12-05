@@ -10,6 +10,7 @@ use App\Services\AccountAccess;
 use App\Services\Recommendations\PreferenceService;
 use App\Services\Recommendations\RecommendationScorer;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -50,18 +51,29 @@ class GroupMovieMatch
     public function suggest(User $actor, int $id): array
     {
         $night = $this->night($actor, $id, write: true);
-        $sample = $this->sample($night);
         $release = $night->match_release;
+        // Cache only the summaries of the released IDs. Consent, ratings,
+        // membership and shortlist decisions still come from PostgreSQL.
+        $summaryKey = $release ? 'group-match:summaries:'.$night->id.':'.$release['fingerprint'] : null;
+        $summaries = $summaryKey === null ? null : Cache::get($summaryKey);
+        $sample = $this->sample($night);
         if ($sample === null || ($release && $release['fingerprint'] !== $sample['fingerprint'])) {
             return $this->general($actor, $id);
         }
         if ($release) {
+            if ($summaries !== null) {
+                return $this->response($night, $summaries, true);
+            }
             $features = $this->catalog->recommendationCandidates(['reference_ids' => $release['ids']])['data'];
             $current = $this->night($actor, $id, write: true);
             if (($this->sample($current)['fingerprint'] ?? null) === $release['fingerprint']) {
                 $movies = array_column(array_column($features, 'movie'), null, 'tmdb_id');
+                $summaries = array_map(fn ($movieId) => $movies[$movieId] ?? null, $release['ids']);
+                if (! in_array(null, $summaries, true)) {
+                    Cache::put($summaryKey, $summaries, config('recommendations.ttl_seconds'));
+                }
 
-                return $this->response($current, array_map(fn ($movieId) => $movies[$movieId] ?? null, $release['ids']), true);
+                return $this->response($current, $summaries, true);
             }
 
             return $this->general($actor, $id);
@@ -116,9 +128,10 @@ class GroupMovieMatch
     private function night(User $actor, int $id, bool $lock = false, bool $write = false, bool $open = true): MovieNight
     {
         $actor = $lock ? AccountAccess::lock($actor, community: $write) : ($actor->fresh() ?? abort(404));
+        abort_unless(Gate::forUser($actor)->allows('viewAny', MovieNight::class), 404);
+        // The scoped fetch checks visibility through the same policy predicate.
         $query = MovieNight::query()->visibleTo($actor)->whereKey($id);
         $night = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
-        Gate::forUser($actor)->authorize('view', $night);
         if ($open) {
             $this->rules->assertOpen($night);
         }

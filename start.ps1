@@ -133,10 +133,12 @@ if ($core.redis -eq 'ready' -and $catalog.redis -eq 'ready' -and $core.redisEndp
 Write-Host "Firebase: $(if (!$core.firebase) {'legacy mode'} elseif ($core.firebaseReady -and $browser.firebaseReady) {'configured'} else {'unavailable: incomplete configuration'})."
 Write-Host "Catalog/TMDB: $(if ($core.providerReady -and $catalog.serviceTokenReady -and $catalog.providerReady) {'configured'} else {'unavailable: check service tokens and TMDB credential'})."
 Write-Host "Open-Meteo: enabled on request. Geoapify: $(if ($core.cinemasReady) {'configured'} else {'disabled: no key'}). SMTP: $(if ($core.smtp) {'configured, delivery unverified'} else {'SMTP not selected'})."
-$runReverb = $core.realtimeReady -and $core.reverbCommand -and $browser.reverb -and $core.jobsReady -and
-    $core.broadcastConnection -eq 'database' -and $core.broadcastQueue -match '^[A-Za-z0-9_-]+$' -and $core.broadcastQueue -ne 'sentiment'
+$broadcastQueueReady = ($core.broadcastConnection -eq 'database' -and $core.jobsReady) -or
+    ($core.broadcastConnection -eq 'redis-broadcasts' -and $core.redis -eq 'ready')
+$runReverb = $core.realtimeReady -and $core.reverbCommand -and $browser.reverb -and $broadcastQueueReady -and
+    $core.broadcastQueue -match '^[A-Za-z0-9_-]+$' -and $core.broadcastQueue -ne 'sentiment'
 $runSentiment = $core.sentimentReady -and $core.jobsReady
-Write-Host "Reverb/broadcasts: $(if ($runReverb) {'configured'} elseif ($core.realtimeEnabled -and !$core.reverbCommand) {'unavailable: run composer install or php artisan package:discover in Core'} elseif ($core.realtimeEnabled) {'unavailable: check Reverb, Echo and database queue configuration'} else {'disabled'})."
+Write-Host "Reverb/broadcasts: $(if ($runReverb) {"configured ($($core.broadcastConnection))"} elseif ($core.realtimeEnabled -and !$core.reverbCommand) {'unavailable: run composer install or php artisan package:discover in Core'} elseif ($core.realtimeEnabled) {'unavailable: check Reverb, Echo and the dedicated broadcasts queue configuration'} else {'disabled'})."
 Write-Host "Sentiment worker: $(if ($runSentiment) {'configured'} elseif ($core.sentimentReady) {'unavailable: configured database jobs table required'} else {'disabled: incomplete Azure configuration'})."
 if (-not $core.keyReady -or -not $catalog.keyReady) { throw 'Both Laravel services need APP_KEY.' }
 if ($core.database -ne 'ready' -or $catalog.database -ne 'ready') { throw 'Database preflight failed. Check connectivity and pending migrations for the configured Core and Catalog databases.' }
@@ -195,7 +197,8 @@ try {
         }
         if ($attempt -eq 20) { throw "Reverb did not listen on its configured port. See $logs." }
         Write-Host "Reverb listening on port $($core.reverbPort)."
-        Start-Owned 'broadcasts' $php @('artisan', 'queue:work', 'database', "--queue=$($core.broadcastQueue)", '--tries=5', '--timeout=12', '--sleep=1') $corePath
+        $broadcastSleep = if ($core.broadcastConnection -eq 'redis-broadcasts') { 0 } else { 1 }
+        Start-Owned 'broadcasts' $php @('artisan', 'queue:work', $core.broadcastConnection, "--queue=$($core.broadcastQueue)", '--tries=5', '--timeout=12', "--sleep=$broadcastSleep") $corePath
     }
     if ($runSentiment) {
         Start-Owned 'sentiment' $php @('artisan', 'queue:work', 'database', '--queue=sentiment', '--tries=3', '--timeout=12', '--sleep=1') $corePath

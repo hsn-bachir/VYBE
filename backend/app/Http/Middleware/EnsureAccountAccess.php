@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\DiscussionTiming;
+use App\Services\RequestUserProvider;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +18,10 @@ class EnsureAccountAccess
         if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401)->header('Cache-Control', 'no-store, private');
         }
-        $current = User::query()->find($user->getKey());
+        // The session provider already read the current row on this request.
+        // A guard-provided model without that request-local proof is reloaded.
+        $current = $request->attributes->get(RequestUserProvider::SESSION_LOOKUP) === $user
+            ? $user : User::query()->find($user->getKey());
         if (! $current) {
             return response()->json(['message' => 'Unauthenticated.'], 401)->header('Cache-Control', 'no-store, private');
         }
@@ -46,6 +51,12 @@ class EnsureAccountAccess
             return response()->json(['message' => 'Unauthenticated.'], 401)->header('Cache-Control', 'no-store, private');
         }
         $request->setUserResolver(fn (?string $guard = null) => $current);
+        if ($request->isMethod('POST') && $request->is('api/v1/discussion-rooms/*/messages')) {
+            if (defined('LARAVEL_START')) {
+                DiscussionTiming::mark($request->input('client_nonce'), 'core_start', LARAVEL_START);
+            }
+            DiscussionTiming::mark($request->input('client_nonce'), 'authenticated');
+        }
 
         return $next($request);
     }

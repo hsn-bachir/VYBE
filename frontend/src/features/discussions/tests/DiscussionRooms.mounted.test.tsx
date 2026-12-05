@@ -248,7 +248,7 @@ describe('mounted discussion accessibility and input behavior', () => {
 
     await act(async () => { view.root.render(<MessageComposer draft="A thought" onDraft={() => {}} onSend={send} onRetry={retry}
       sending={false} canSend failed />) })
-    await act(async () => { view.container.querySelector('button')?.click() })
+    await act(async () => { Array.from(view.container.querySelectorAll('button')).find(button => button.textContent === 'Retry same message')?.click() })
     expect(retry).toHaveBeenCalledTimes(1)
 
     await act(async () => { view.root.render(<MessageComposer draft="A thought" onDraft={() => {}} onSend={send} onRetry={retry}

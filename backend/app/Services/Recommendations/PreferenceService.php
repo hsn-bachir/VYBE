@@ -26,13 +26,29 @@ class PreferenceService
 
     public function activity(User $user): array
     {
-        $ratings = $user->movieRatings()->orderBy('tmdb_id')->pluck('rating', 'tmdb_id')->all();
-        $watchlist = $user->watchlistEntries()->orderBy('tmdb_id')->pluck('tmdb_id')->all();
-        $watched = $user->watchedMovies()->orderBy('tmdb_id')->pluck('tmdb_id')->all();
-        $saved = DB::table('collection_movies')->join('collections', 'collections.id', '=', 'collection_movies.collection_id')
-            ->where('collections.user_id', $user->id)->orderBy('collection_movies.tmdb_id')
-            ->orderBy('collections.id')
-            ->get(['collection_movies.tmdb_id', 'collections.system_key'])->all();
+        // A single statement reads all four inputs from the same database snapshot.
+        $ratingsQuery = $user->movieRatings()->toBase()
+            ->selectRaw("'rating' as source, tmdb_id, rating, null as system_key, 0 as collection_id");
+        $watchlistQuery = $user->watchlistEntries()->toBase()
+            ->selectRaw("'watchlist' as source, tmdb_id, null as rating, null as system_key, 0 as collection_id");
+        $watchedQuery = $user->watchedMovies()->toBase()
+            ->selectRaw("'watched' as source, tmdb_id, null as rating, null as system_key, 0 as collection_id");
+        $savedQuery = DB::table('collection_movies')->join('collections', 'collections.id', '=', 'collection_movies.collection_id')
+            ->where('collections.user_id', $user->id)
+            ->selectRaw("'saved' as source, collection_movies.tmdb_id, null as rating, collections.system_key, collections.id as collection_id");
+        $entries = DB::query()
+            ->fromSub($ratingsQuery->unionAll($watchlistQuery)->unionAll($watchedQuery)->unionAll($savedQuery), 'activity')
+            ->orderBy('tmdb_id')->orderBy('collection_id')->get();
+
+        $ratings = $watchlist = $watched = $saved = [];
+        foreach ($entries as $entry) {
+            match ($entry->source) {
+                'rating' => $ratings[$entry->tmdb_id] = $entry->rating,
+                'watchlist' => $watchlist[] = $entry->tmdb_id,
+                'watched' => $watched[] = $entry->tmdb_id,
+                'saved' => $saved[] = (object) ['tmdb_id' => $entry->tmdb_id, 'system_key' => $entry->system_key],
+            };
+        }
         $favorites = array_column(array_filter($saved, fn ($row) => $row->system_key === 'favorites'), 'tmdb_id');
         $favoriteSet = array_fill_keys($favorites, true);
         $watchlistSet = array_fill_keys($watchlist, true);

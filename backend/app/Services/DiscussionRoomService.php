@@ -114,6 +114,7 @@ class DiscussionRoomService
                 $membership = DiscussionRoomMember::query()->where('discussion_room_id', $room->id)
                     ->where('user_id', $current->id)->lockForUpdate()->first();
                 $this->assertCanSend($membership, $room);
+                DiscussionTiming::mark($nonce, 'room_authorized');
 
                 $existing = DiscussionMessage::query()->where('discussion_room_id', $room->id)
                     ->where('user_id', $current->id)->where('client_nonce', $nonce)->first();
@@ -121,6 +122,7 @@ class DiscussionRoomService
                     return [$this->replay($existing, $body), true];
                 }
 
+                DiscussionTiming::mark($nonce, 'persistence_started');
                 $message = DiscussionMessage::query()->create([
                     'discussion_room_id' => $room->id,
                     'user_id' => $current->id,
@@ -128,8 +130,9 @@ class DiscussionRoomService
                     'client_nonce' => $nonce,
                     'visibility' => DiscussionMessage::VISIBILITY_VISIBLE,
                 ]);
+                DiscussionTiming::mark($nonce, 'insert_finished');
 
-                $message->load('author:id,username,avatar_url');
+                $message->setRelation('author', $current);
                 $this->broadcasts->messageCreated($message);
 
                 return [$message, false];

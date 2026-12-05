@@ -1,0 +1,75 @@
+log_format vybe '$request_id $request_method $uri $status $body_bytes_sent '
+                'request=$request_time upstream=$upstream_response_time';
+map $http_upgrade $vybe_upgrade {
+    default upgrade;
+    '' close;
+}
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 8080 ${VYBE_LISTEN_SUFFIX};
+    server_name ${VYBE_PUBLIC_HOST};
+    if ($host != ${VYBE_PUBLIC_HOST}) { return 421; }
+    include /etc/nginx/vybe/local-tls/*.conf;
+    set_real_ip_from ${VYBE_CLOUDFLARED_SOURCE};
+    real_ip_header CF-Connecting-IP;
+    root /usr/share/nginx/html;
+    access_log /dev/stdout vybe;
+    error_log /dev/stderr crit;
+    client_max_body_size 8m;
+    client_body_timeout 15s;
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_vary on;
+
+    location ^~ /api/internal/ { return 404; }
+    location = /api/internal { return 404; }
+    location = /up { include /etc/nginx/vybe/core.conf; }
+    location ~ ^/(api|sanctum|broadcasting)(/|$) {
+        include /etc/nginx/vybe/core.conf;
+    }
+    location ^~ /app/ {
+        set $socket_backend http://reverb:8080;
+        proxy_pass $socket_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $vybe_upgrade;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 90s;
+    }
+    location ^~ /apps/ { return 404; }
+    location ^~ /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location ~ "^/avatars/([0-9]+)/([a-f0-9]{32}\.webp)$" {
+        alias /var/www/avatars/avatars/$1/$2;
+        add_header X-Content-Type-Options nosniff;
+        add_header Content-Security-Policy "default-src 'none'";
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location /avatars/ { return 404; }
+    location /storage/ { return 404; }
+    location = /index.html { add_header Cache-Control "no-cache"; }
+    location / { try_files $uri $uri/ /index.html; }
+}
+
+# The host publication maps port 8080 only.
+server {
+    listen 8081;
+    server_name _;
+    access_log /dev/stdout vybe;
+    error_log /dev/stderr crit;
+    client_max_body_size 128k;
+    location ~ ^/(api/internal/v1/|up$) {
+        set $catalog_backend catalog:9000;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param HTTP_X_REQUEST_ID $request_id;
+        fastcgi_read_timeout 55s;
+        fastcgi_pass $catalog_backend;
+    }
+    location / { return 404; }
+}

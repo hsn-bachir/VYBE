@@ -13,7 +13,7 @@ export type UserFilters = { page: number; per_page: number; q: string; role: Rol
 export type UserPage = { data: AdminUser[]; meta: { page: number; per_page: number; total_pages: number; total_results: number } }
 export type UserChange =
   | { kind: 'edit'; id: number; values: { username?: string; email?: string; admin_id_token?: string } }
-  | { kind: 'role'; id: number; values: { role: 'user' | 'moderator'; reason?: string } }
+  | { kind: 'role'; id: number; values: { role: Role; reason?: string; admin_id_token?: string; admin_current_password?: string } }
   | { kind: 'status'; id: number; values: { account_status: AccountStatus; reason?: string } }
 export type PasswordChange = { admin_current_password?: string; admin_id_token?: string; password: string; password_confirmation: string; reason?: string }
 export type ResetDelivery = 'accepted' | 'pending'

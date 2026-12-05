@@ -43,7 +43,7 @@ export function MessageList({ messages, liveMessage, loadingOlder, canLoadOlder,
           {message.visibility === 'hidden' ? <p className="discussion-tombstone">A moderator removed this message.</p> : <>
             <Avatar username={message.author?.username ?? 'Former member'} url={message.author?.avatar_url ?? null} />
             <div><header><strong>@{message.author?.username ?? 'former-member'}</strong><time dateTime={message.created_at}>{time(message.created_at)}</time></header>
-              <p>{message.body}</p>{message.send_state && <small role="status">{message.send_state === 'sending' ? 'Sending…' : 'Not sent. Your draft is preserved below.'}</small>}
+              <p>{message.body}</p>{message.send_state && <small role="status">{message.send_state === 'sending' ? 'Sending…' : 'Not sent.'}</small>}
             </div>
           </>}
         </article>)}

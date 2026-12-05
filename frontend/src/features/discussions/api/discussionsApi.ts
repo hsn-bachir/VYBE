@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { api, errorDetails } from '../../../lib/api/client'
+import { withSessionCsrf } from '../../../lib/api/sessionCsrf'
 import type { DiscussionHistory, DiscussionRoom, DiscussionSendResponse } from '../types/discussion.types'
 
 export const discussionKeys = {
@@ -39,11 +40,10 @@ export async function discussionHistory(roomId: number, options: {
 }
 
 export async function sendDiscussionMessage(roomId: number, body: string, clientNonce: string): Promise<DiscussionSendResponse> {
-  await csrf()
-  return (await api.post<DiscussionSendResponse>(`/api/v1/discussion-rooms/${roomId}/messages`, {
+  return (await withSessionCsrf(() => api.post<DiscussionSendResponse>(`/api/v1/discussion-rooms/${roomId}/messages`, {
     body,
     client_nonce: clientNonce,
-  })).data
+  }))).data
 }
 
 export async function leaveDiscussionRoom(roomId: number): Promise<void> {

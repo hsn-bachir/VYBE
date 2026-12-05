@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -62,6 +63,23 @@ class AuthenticationTest extends TestCase
         Auth::forgetGuards();
         $this->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->assertGuest('web');
+    }
+
+    public function test_session_user_read_is_reused_only_within_the_current_request(): void
+    {
+        $user = User::factory()->create();
+        $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+        Auth::forgetGuards();
+        DB::enableQueryLog();
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.id', $user->id);
+        $lookups = collect(DB::getQueryLog())->filter(fn (array $entry) => str_contains($entry['query'], 'from "users"')
+            || str_contains($entry['query'], 'from `users`'));
+        DB::disableQueryLog();
+        $this->assertCount(1, $lookups);
+
+        DB::table('users')->where('id', $user->id)->update(['password_session_version' => 'revoked']);
+        Auth::forgetGuards();
+        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
     }
 
     public function test_invalid_unknown_and_nullable_password_accounts_get_identical_errors(): void

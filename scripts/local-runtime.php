@@ -10,8 +10,10 @@ function probeRedis(bool $core): array
 {
     $cache = config('cache.default');
     $session = $core ? config('session.driver') : null;
+    $redisBroadcasts = $core && config('discussions.realtime.enabled')
+        && config('discussions.realtime.queue_connection') === 'redis-broadcasts';
     $result = ['cache' => $cache, 'session' => $session, 'redis' => 'disabled', 'redisEndpoint' => null];
-    if ($cache !== 'redis' && $session !== 'redis') {
+    if ($cache !== 'redis' && $session !== 'redis' && ! $redisBroadcasts) {
         return $result;
     }
     if (config('database.redis.client') !== 'predis' || ! class_exists(Client::class)) {
@@ -25,6 +27,9 @@ function probeRedis(bool $core): array
     }
     if ($session !== 'redis') {
         unset($expected['sessions']);
+    }
+    if ($redisBroadcasts) {
+        $expected['broadcasts'] = 6;
     }
     $endpoint = null;
     foreach ($expected as $name => $db) {
@@ -48,6 +53,12 @@ function probeRedis(bool $core): array
             $policy = $redis->command('config', ['GET', 'maxmemory-policy']);
             if (! is_array($policy) || ! in_array('noeviction', $policy, true)) {
                 return array_replace($result, ['redis' => 'configure the dedicated Redis service with noeviction']);
+            }
+            if ($name === 'broadcasts') {
+                $appendOnly = $redis->command('config', ['GET', 'appendonly']);
+                if (! is_array($appendOnly) || ! in_array('yes', $appendOnly, true)) {
+                    return array_replace($result, ['redis' => 'enable append-only persistence for the Redis broadcast queue']);
+                }
             }
             $key = 'runtime-probe:'.bin2hex(random_bytes(8));
             $redis->setex($key, 10, 'ok');
