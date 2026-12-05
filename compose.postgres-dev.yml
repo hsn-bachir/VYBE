@@ -31,6 +31,22 @@ services:
     volumes:
       - catalog_pgdata:/var/lib/postgresql
 
+  redis:
+    image: redis:8.12.0-alpine
+    container_name: vybe-redis-dev
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
 volumes:
   core_pgdata:
   catalog_pgdata:
+  redis_data:

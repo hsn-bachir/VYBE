@@ -17,6 +17,14 @@ trait UsesPostgresSafeRefreshDatabase
         RefreshDatabase::refreshDatabase as private refreshWithTransactions;
     }
 
+    /**
+     * Keep migration-owned singleton rows that application locking relies on.
+     * Test data is still truncated from every mutable domain table.
+     *
+     * @var list<string>
+     */
+    protected array $exceptTables = ['discussion_realtime_delivery_locks'];
+
     public function refreshDatabase(): void
     {
         if (config('database.default') !== 'pgsql') {

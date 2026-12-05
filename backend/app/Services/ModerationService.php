@@ -44,6 +44,7 @@ class ModerationService
     public function resolve(User $actor, int $id, string $action, ?string $reason): Report
     {
         return DB::transaction(function () use ($actor, $id, $action, $reason): Report {
+            $recipient = $this->lockNotificationUsers($actor, $id);
             $current = $this->actor($actor);
             // Review rows are always locked before report rows throughout moderation writes.
             $targetId = Report::query()->whereKey($id)->value('target_id');
@@ -52,6 +53,7 @@ class ModerationService
             $report = Report::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if ($report->status === 'resolved' && $report->resolution_action === $action) return $this->loadReport($report);
             if ($report->status !== 'pending') $this->conflict('This report has already been closed.');
+            $this->checkNotificationRecipient($report, $recipient);
             if (! $review || $report->target_type !== 'review' || $review->id !== $report->target_id) {
                 $this->conflict('The reported content is no longer available.', 'TARGET_UNAVAILABLE');
             }
@@ -63,6 +65,7 @@ class ModerationService
                 'resolution_action' => $action, 'resolution_note' => $reason])->save();
             $this->audit($current, 'report.resolved', 'report', $report->id, $reason,
                 ['action' => $action, 'review_id' => $review->id, 'review_changed' => $changed]);
+            app(SocialNotificationService::class)->recordReportReviewed($report, $recipient);
             return $this->loadReport($report);
         }, 3);
     }
@@ -70,13 +73,16 @@ class ModerationService
     public function dismiss(User $actor, int $id, ?string $reason): Report
     {
         return DB::transaction(function () use ($actor, $id, $reason): Report {
+            $recipient = $this->lockNotificationUsers($actor, $id);
             $current = $this->actor($actor);
             $report = Report::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if ($report->status === 'dismissed') return $this->loadReport($report);
             if ($report->status !== 'pending') $this->conflict('This report has already been closed.');
+            $this->checkNotificationRecipient($report, $recipient);
             $report->fill(['status' => 'dismissed', 'resolved_by' => $current->id, 'resolved_at' => now(),
                 'resolution_action' => null, 'resolution_note' => $reason])->save();
             $this->audit($current, 'report.dismissed', 'report', $report->id, $reason, []);
+            app(SocialNotificationService::class)->recordReportReviewed($report, $recipient);
             return $this->loadReport($report);
         }, 3);
     }
@@ -94,6 +100,29 @@ class ModerationService
             $this->audit($current, $action, 'review', $review->id, $reason, ['tmdb_id' => $review->tmdb_id]);
             return $review->load('user:id,username');
         }, 3);
+    }
+
+    private function lockNotificationUsers(User $actor, int $reportId): ?User
+    {
+        // Discover only; ownership is rechecked after the existing domain locks.
+        $reporterId = Report::query()->whereKey($reportId)->value('reporter_id');
+        $ids = array_unique(array_filter([(int) $actor->id, $reporterId === null ? null : (int) $reporterId]));
+        sort($ids, SORT_NUMERIC);
+        $recipient = null;
+        foreach ($ids as $id) {
+            $user = User::query()->whereKey($id)->lockForUpdate()->first();
+            if ($reporterId !== null && $id === (int) $reporterId) $recipient = $user;
+        }
+
+        return $recipient;
+    }
+
+    private function checkNotificationRecipient(Report $report, ?User $recipient): void
+    {
+        // A concurrently deleted reporter becomes NULL by the existing FK policy.
+        if ($report->reporter_id !== null && (int) $report->reporter_id !== (int) $recipient?->id) {
+            $this->conflict('The report changed. Please try again.');
+        }
     }
 
     private function actor(User $actor): User

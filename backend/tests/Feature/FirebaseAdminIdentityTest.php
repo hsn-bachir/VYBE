@@ -77,6 +77,30 @@ class FirebaseAdminIdentityTest extends TestCase
         $this->app->instance(FirebaseAuthentication::class, $auth);
     }
 
+    public function test_administrator_role_requires_one_time_confirmation_and_verified_target(): void
+    {
+        $admin = $this->admin();
+        $target = $this->target(['role' => 'moderator']);
+        $auth = Mockery::mock(FirebaseAuthentication::class);
+        $auth->shouldReceive('verify')->times(3)->andReturn(new FirebaseIdentity($admin->firebase_uid, $admin->email, true));
+        $this->app->instance(FirebaseAuthentication::class, $auth);
+        $firebase = Mockery::mock(Auth::class);
+        $firebase->shouldReceive('getUser')->once()->with('target-uid')->andReturn($this->record(verified: false));
+        $firebase->shouldReceive('getUser')->once()->with('target-uid')->andReturn($this->record());
+        $this->app->instance(Auth::class, $firebase);
+
+        $path = "/api/v1/admin/users/{$target->id}/role";
+        $promotion = ['role' => 'admin', 'reason' => 'Admin rotation'];
+        $this->actingAs($admin, 'web')->putJson($path, $promotion)->assertUnprocessable()->assertJsonValidationErrors('admin_id_token');
+        $this->putJson($path, $promotion + ['admin_id_token' => 'unverified-target'])->assertConflict();
+        $this->assertDatabaseCount('administrative_actions', 0);
+        $this->putJson($path, $promotion + ['admin_id_token' => 'fresh-confirmation'])->assertOk()->assertJsonPath('data.role', 'admin');
+        $this->putJson($path, ['role' => 'moderator', 'reason' => 'Rotate again', 'admin_id_token' => 'fresh-confirmation'])
+            ->assertConflict()->assertJsonPath('code', 'REAUTH_REPLAYED');
+        $this->assertSame('admin', $target->fresh()->role);
+        $this->assertDatabaseCount('administrative_actions', 1);
+    }
+
     public function test_create_and_accept_invitation_provisions_firebase_without_sql_password(): void
     {
         $admin = $this->admin();
@@ -326,7 +350,7 @@ class FirebaseAdminIdentityTest extends TestCase
         $admin = $this->admin();
         $this->fresh();
         $identity = app(FirebaseAdminIdentityService::class);
-        Cache::shouldReceive('add')->once()->andThrow(new \RuntimeException('Cache unavailable'));
+        Cache::shouldReceive('store')->with('database')->once()->andThrow(new \RuntimeException('Replay store unavailable'));
         try {
             $identity->confirm($admin, 'fresh-admin-token');
             $this->fail('Confirmation should fail when the cache is unavailable.');

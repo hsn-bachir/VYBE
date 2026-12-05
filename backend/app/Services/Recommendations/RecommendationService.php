@@ -16,16 +16,22 @@ class RecommendationService
         $start = microtime(true);
         $timings = ['candidates_ms' => 0.0, 'filter_ms' => 0.0, 'scoring_ms' => 0.0];
         $activity = $this->preferences->activity($user);
+        $timings['activity_ms'] = (microtime(true) - $start) * 1000;
         $key = 'recommendations:v1:'.$user->id.':'.$activity['revision'];
         $ttl = config('recommendations.ttl_seconds');
-        $profile = Cache::remember($key.':preferences', $ttl, function () use ($activity) {
+        $stage = microtime(true);
+        $cached = Cache::get($key.':ranked');
+        $timings['ranking_cache_ms'] = (microtime(true) - $stage) * 1000;
+        $cacheHit = $cached !== null;
+        $stage = microtime(true);
+        // Keep the profile used to rank and explain this slate with the slate.
+        // Older ranking entries and failed ranking attempts can still use the preference cache.
+        $profile = $cached['profile'] ?? Cache::remember($key.':preferences', $ttl, function () use ($activity) {
             $features = $this->catalog->recommendationCandidates(['reference_ids' => array_keys($activity['signals'])]);
 
             return $this->preferences->calculate($activity, $features['data']);
         });
-        $timings['preferences_ms'] = (microtime(true) - $start) * 1000;
-        $cached = Cache::get($key.':ranked');
-        $cacheHit = $cached !== null;
+        $timings['preference_resolution_ms'] = (microtime(true) - $stage) * 1000;
         if (! $cached) {
             $sources = [];
             // Rotate daily among meaningful references without introducing randomness.
@@ -47,22 +53,24 @@ class RecommendationService
             $candidates = $this->catalog->recommendationCandidates(['sources' => $sources, 'exclude_ids' => array_slice($activity['excluded'], 0, 500)]);
             $timings['candidates_ms'] = (microtime(true) - $stage) * 1000;
             $stage = microtime(true);
-            $eligible = array_values(array_filter($candidates['data'], fn ($row) => ! in_array($row['movie']['tmdb_id'], $activity['excluded']) && ! empty($row['movie']['poster_path'])));
+            $initialExclusions = array_fill_keys($activity['excluded'], true);
+            $eligible = array_values(array_filter($candidates['data'], fn ($row) => ! isset($initialExclusions[$row['movie']['tmdb_id']]) && ! empty($row['movie']['poster_path'])));
             $timings['filter_ms'] = (microtime(true) - $stage) * 1000;
             $stage = microtime(true);
-            $cached = ['ranked' => $this->scorer->rank($eligible, $profile), 'partial' => $candidates['meta']['partial'], 'sources' => $sources];
+            $cached = ['ranked' => $this->scorer->rank($eligible, $profile), 'partial' => $candidates['meta']['partial'],
+                'sources' => $sources, 'profile' => $profile];
             $timings['scoring_ms'] = (microtime(true) - $stage) * 1000;
             Cache::put($key.':ranked', $cached, $ttl);
         }
         // Always read authoritative membership again, including on a ranking cache hit.
         $stage = microtime(true);
-        $excluded = array_fill_keys($this->preferences->activity($user)['excluded'], true);
+        $excluded = $this->preferences->excludedCandidates($user, array_column(array_column($cached['ranked'], 'movie'), 'tmdb_id'));
         $ranked = array_values(array_filter($cached['ranked'], fn ($row) => ! isset($excluded[$row['movie']['tmdb_id']])));
         $timings['filter_ms'] += (microtime(true) - $stage) * 1000;
         $stage = microtime(true);
         $sections = [];
         $used = [];
-        $add = function (string $id, string $title, ?string $explanation, array $rows, int $limit = 6) use (&$sections, &$used): void {
+        $add = function (string $id, string $title, ?string $explanation, array $rows) use (&$sections, &$used): void {
             if (! $rows) {
                 return;
             }
@@ -70,14 +78,14 @@ class RecommendationService
             if (count($fresh) >= min(3, count($rows))) {
                 $rows = $fresh;
             }
-            $movies = array_column(array_slice($rows, 0, $limit), 'movie');
+            $movies = array_column(array_slice($rows, 0, 12), 'movie');
             foreach ($movies as $movie) {
                 $used[$movie['tmdb_id']] = true;
             }
             $sections[] = compact('id', 'title', 'explanation', 'movies');
         };
         $personalized = (bool) array_filter($ranked, fn ($row) => ($row['components']['G'] ?? 0) > 0 || ($row['components']['C'] ?? 0) > 0 || ($row['components']['P'] ?? 0) > 0);
-        $add('top', $personalized ? 'Top Picks for You' : 'Worth discovering', $personalized ? 'Selected from your movie interests.' : 'Popular, well-rated films to start exploring. Rate and save films to shape your picks.', $ranked, 18);
+        $add('top', $personalized ? 'Top Picks for You' : 'Worth discovering', $personalized ? 'Selected from your movie interests.' : 'Popular, well-rated films to start exploring. Rate and save films to shape your picks.', $ranked);
         foreach ($cached['sources'] as $source) {
             $id = $source['id'];
             $kind = $source['kind'];

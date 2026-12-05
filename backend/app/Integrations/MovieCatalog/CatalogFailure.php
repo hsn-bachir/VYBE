@@ -17,6 +17,11 @@ class CatalogFailure extends RuntimeException
         return $this->refreshFailed;
     }
 
+    public function isNotFound(): bool
+    {
+        return $this->status === 404;
+    }
+
     public function render(): JsonResponse
     {
         return match ($this->status) {

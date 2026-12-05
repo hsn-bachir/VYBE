@@ -13,9 +13,10 @@ import SaveCollectionDialog from '../components/SaveCollectionDialog'
 import { CollectionForm } from '../components/CollectionForm'
 import { DeleteCollectionDialog } from '../components/DeleteCollectionDialog'
 import type { Collection, CollectionsResponse } from '../types/collection.types'
+import { LibraryHub } from '../../../layouts/DiscoveryHubs'
 
 const user = { id: 7, username: 'fixture', email: 'fixture@example.test', avatar_url: null, email_verified_at: '2026-11-01T00:00:00Z' }
-const collection: Collection = { id: 4, name: 'Favorites', description: 'Quiet evenings', movie_count: 2, created_at: '2026-11-01T00:00:00Z', updated_at: null }
+const collection: Collection = { id: 4, name: 'Favorites', description: 'Quiet evenings', movie_count: 2, visibility: 'private', created_at: '2026-11-01T00:00:00Z', updated_at: null }
 const pageOf = (data: Collection[], page = 1, total = data.length): CollectionsResponse => ({ data, meta: { page, per_page: 20, total_pages: Math.ceil(total / 20), total_results: total } })
 function cache() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: Infinity } } })
@@ -81,7 +82,14 @@ it.each([401, 403, 404, 419, 422, 429, 503])('provides safe collection errors fo
 it('renders duplicate names with distinct IDs, counts, descriptions and collection links', () => {
   const client = cache()
   client.setQueryData(collectionsOptions(7, 1).queryKey, pageOf([collection, { ...collection, id: 5 }]))
-  const html = render(<CollectionsPage />, client)
+  const html = render(
+  <Routes>
+    <Route path="/library" element={<LibraryHub />}>
+      <Route path="collections" element={<CollectionsPage />} />
+    </Route>
+  </Routes>,
+  client
+)
   expect(html).toContain('/library/collections/4')
   expect(html).toContain('/library/collections/5')
   expect(html).toContain('2 movies')

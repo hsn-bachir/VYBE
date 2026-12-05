@@ -116,12 +116,20 @@
   .spotlight-copy { max-width: 650px; }
   .spotlight-edition { display: none; }
 }
+@media (min-width: 600px) and (max-width: 899px) {
+  :root { --header-height: 144px; }
+  .app-header { flex-wrap: wrap; gap: .5rem 1rem; }
+  .account-nav { margin-left: auto; }
+  .account-name { max-width: 120px; }
+  .discovery-nav { order: 3; width: 100%; margin: 0; }
+  .discovery-nav a, .header-signout { white-space: nowrap; }
+}
 @media (max-width: 599px) {
   :root { --header-height: 118px; }
   .app-header { min-height: var(--header-height); padding-top: .9rem; gap: .5rem 1rem; }
   .app-header .vybe-logo-full { height: 34px; }
   .header-search { display: none; }
-  .discovery-nav { align-self: auto; min-height: 46px; }
+  .discovery-nav { align-self: auto; min-height: 46px; gap: .4rem; justify-content: space-between; }
   .discovery-nav a { padding-bottom: .8rem; }
   .nav-indicator { bottom: 0; }
   .account-nav { font-size: .72rem; }

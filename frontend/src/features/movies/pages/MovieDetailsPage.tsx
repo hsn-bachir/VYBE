@@ -6,6 +6,7 @@ import { DeferredSection } from '../../../components/ui/DeferredSection'
 import { SectionSkeleton } from '../../../components/ui/SectionSkeleton'
 import AnimatedContent from '../../../components/react-bits/AnimatedContent'
 import { LibraryActions } from '../../library/components/LibraryActions'
+import { DiscussionEntry } from '../../discussions/components/DiscussionEntry'
 import { movieError } from '../api/moviesApi'
 import { releaseYear } from '../api/images'
 import { MovieCast } from '../components/MovieCast'
@@ -13,6 +14,8 @@ import { MovieImage } from '../components/MovieImage'
 import { MovieGrid } from '../components/MovieGrid'
 import { MovieDetailsSkeleton } from '../components/MovieDetailsSkeleton'
 import { MovieRating } from '../components/MovieRating'
+import { ReleaseCalendarAction } from '../components/ReleaseCalendarAction'
+import { isFutureReleaseDate } from '../api/releaseCalendar'
 import { MovieState } from '../components/MovieState'
 import { useMovieDetails, useMovieExperience, validMovieId } from '../hooks/useMovies'
 import { trailerEmbed } from '../lib/trailer'
@@ -22,6 +25,7 @@ import '../../library/library.css'
 
 const TrailerDialog = lazy(() => import('../components/TrailerDialog'))
 const CommunityReviewsSection = lazy(() => import('../../reviews/components/CommunityReviewsSection'))
+const CommunityToneSection = lazy(() => import('../../reviews/components/CommunityToneSection'))
 
 function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: boolean; back: string }) {
   const experience = useMovieExperience(String(movie.tmdb_id), true)
@@ -29,7 +33,7 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
   const data = experience.data?.data
   const trailer = data?.trailer && trailerEmbed(data.trailer) ? data.trailer : null
   return <article className="cinematic-detail">
-    <Link className="cinematic-back text-link" to={back} state={{ restoreHome: back === '/' }}>← {back.startsWith('/library') ? 'Back to library' : 'Back to discovery'}</Link>
+    <Link className="cinematic-back text-link" to={back} state={{ restoreHome: back === '/' }}>← {back.startsWith('/activity') || back.startsWith('/community/') ? 'Back to activity' : back.startsWith('/for-you') ? 'Back to For You' : back.startsWith('/discover/weather') ? 'Back to Weather Picks' : back.startsWith('/users/') ? 'Back to profile' : back.startsWith('/collections/') ? 'Back to collection' : back.startsWith('/library') ? 'Back to library' : 'Back to discovery'}</Link>
     <section className="cinematic-hero" aria-labelledby="movie-title">
       <div className="cinematic-backdrop" aria-hidden="true"><MovieImage path={movie.backdrop_path} title={movie.title} variant="backdrop" eager /></div>
       <div className="cinematic-hero-content">
@@ -40,6 +44,8 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
           {movie.genres.length > 0 && <ul className="genre-list" aria-label="Genres">{movie.genres.map(genre => <li key={genre.id}>{genre.name}</li>)}</ul>}
           {trailer && <Button className="trailer-cta" onClick={() => setPlaying(true)}><span aria-hidden="true">▶</span> Watch {trailer.type === 'Teaser' ? 'Teaser' : 'Trailer'}</Button>}
           <LibraryActions id={movie.tmdb_id} title={movie.title} />
+          <ReleaseCalendarAction movie={movie} />
+          {isFutureReleaseDate(movie.release_date) && <Link className="text-link" to="/discover/cinemas">Find Nearby Cinemas ↗</Link>}
         </div>
       </div>
     </section>
@@ -65,6 +71,8 @@ function CinematicDetails({ movie, stale, back }: { movie: MovieDetails; stale: 
     </section>
     {experience.isPending ? <div className="cast-skeleton" role="status" aria-label="Loading cast"><div className="detail-skeleton-heading skeleton" /><div className="cast-strip" aria-hidden="true">{[0, 1, 2, 3].map(i => <div className="cast-skeleton-card skeleton" key={i} />)}</div></div> : data && <MovieCast cast={data.cast} />}
     <DeferredSection fallback={<SectionSkeleton label="Community opinions" />}><Suspense fallback={<SectionSkeleton label="Loading community opinions" />}><CommunityReviewsSection movie={movie.tmdb_id} title={movie.title} /></Suspense></DeferredSection>
+    <DeferredSection fallback={<SectionSkeleton label="Community tone" />}><Suspense fallback={<SectionSkeleton label="Loading community tone" />}><CommunityToneSection movie={movie.tmdb_id} /></Suspense></DeferredSection>
+    <DiscussionEntry movie={movie.tmdb_id} title={movie.title} />
     {!!data?.related.length && <section className="film-related" aria-labelledby="related-heading"><div className="section-heading"><div><p className="eyebrow">Keep the story going</p><h2 id="related-heading">More to discover<span className="accent-period">.</span></h2></div></div><p className="related-credit">Related films from TMDB</p><MovieGrid movies={data.related} /></section>}
     {playing && trailer && <Suspense fallback={<p role="status">Opening trailer…</p>}><TrailerDialog trailer={trailer} title={movie.title} onClose={() => setPlaying(false)} /></Suspense>}
   </article>
@@ -75,7 +83,9 @@ export function MovieDetailsPage() {
   const location = useLocation()
   const result = useMovieDetails(tmdbId)
   const from: unknown = location.state?.from
-  const back = typeof from === 'string' && /^\/(?:discover(?:\?|$)|library\/(?:watchlist|watched)(?:\?|$)|\?|$)/.test(from) ? from : '/discover'
+  const collectionReturn = typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/collections\/[1-9][0-9]*(?:\?.*)?$/.test(from)
+  const activityReturn = typeof from === 'string' && !/[\r\n\\]/.test(from) && /^\/(?:activity|community\/(?:activity|feed(?:\/following)?)|users\/[1-9][0-9]*)(?:\?.*)?$/.test(from)
+  const back = typeof from === 'string' && (activityReturn || collectionReturn || /^\/(?:(?:discover(?:\/weather)?|for-you)(?:\?|$)|library\/(?:watchlist|watched)(?:\?|$)|\?|$)/.test(from)) ? from : '/discover'
   if (!validMovieId(tmdbId)) return <MovieState title="This film is out of frame."><Link to="/discover">Back to discovery</Link></MovieState>
   if (result.isPending) return <MovieDetailsSkeleton />
   if (result.isError && !result.data) {

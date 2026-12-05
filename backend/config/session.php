@@ -2,6 +2,10 @@
 
 use Illuminate\Support\Str;
 
+$driver = env('SESSION_DRIVER', 'database');
+$epoch = env('SESSION_COOKIE_EPOCH') ?: 'v1';
+$cookie = env('SESSION_COOKIE', Str::slug((string) env('APP_NAME', 'laravel')).'-session');
+
 return [
 
     /*
@@ -18,7 +22,7 @@ return [
     |
     */
 
-    'driver' => env('SESSION_DRIVER', 'database'),
+    'driver' => $driver,
 
     /*
     |--------------------------------------------------------------------------
@@ -73,7 +77,9 @@ return [
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    'connection' => $driver === 'redis' ? 'sessions' : env('SESSION_CONNECTION'),
+
+    'prefix' => 'sessions:'.$epoch.':',
 
     /*
     |--------------------------------------------------------------------------
@@ -101,7 +107,7 @@ return [
     |
     */
 
-    'store' => env('SESSION_STORE'),
+    'store' => $driver === 'redis' ? 'redis' : env('SESSION_STORE'),
 
     /*
     |--------------------------------------------------------------------------
@@ -127,10 +133,7 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    'cookie' => $cookie.'-'.$driver.'-'.$epoch,
 
     /*
     |--------------------------------------------------------------------------

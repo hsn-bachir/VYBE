@@ -72,6 +72,14 @@ return [
             'block_for' => null,
             'after_commit' => false,
         ],
+        'redis-broadcasts' => [
+            'driver' => 'redis',
+            'connection' => 'broadcasts',
+            'queue' => env('DISCUSSION_BROADCAST_QUEUE', 'broadcasts'),
+            'retry_after' => 90,
+            'block_for' => 1,
+            'after_commit' => true,
+        ],
 
         'deferred' => [
             'driver' => 'deferred',

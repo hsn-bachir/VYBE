@@ -15,6 +15,15 @@
 .review-personal-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .review-personal-actions h3 { font-size: .85rem; font-weight: 600; }
 .review-personal-actions p, .review-editor-intro { color: var(--color-muted); font-size: .75rem; margin-top: .2rem; line-height: 1.5; }
+.tone-consent { display: block; }
+.tone-consent form { display: grid; justify-items: start; gap: .75rem; max-width: 65ch; }
+.tone-consent p { margin: 0; font-size: .85rem; }
+.tone-language { display: grid; gap: .35rem; font-size: .8rem; font-weight: 600; }
+.tone-language select { min-height: 44px; min-width: min(100%, 240px); padding: .5rem; border: 1px solid var(--color-border); border-radius: 8px; color: var(--color-foreground); background: var(--color-surface); }
+.tone-agreement { display: flex; align-items: flex-start; gap: .65rem; cursor: pointer; font-size: .8rem; line-height: 1.5; }
+.tone-agreement input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: .1rem; accent-color: var(--color-primary); }
+.tone-language select:focus-visible, .tone-agreement input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.tone-consent .button { min-height: 44px; }
 .review-manage-actions, .review-card-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .review-manage-actions .button { min-height: 40px; padding: .5rem .8rem; font-size: .75rem; }
 .review-editor { gap: .8rem; padding-top: 1rem; margin-top: 1rem; border-top: 1px solid var(--color-border); animation: review-editor-in var(--motion-feedback) var(--motion-ease); }
@@ -98,3 +107,5 @@
   .review-editor, .review-reveal, .review-delete-dialog[open] { animation: none; }
   .review-switch-track, .review-switch-track > span { transition: none; }
 }
+.review-profile-link { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; color: inherit; text-underline-offset: .2em; }
+.review-profile-link:hover { color: var(--color-primary); }

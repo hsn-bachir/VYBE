@@ -6,6 +6,7 @@ import type { User } from '../../auth/types/auth.types'
 import { changeRating, personalRating, ratingStatistics } from '../api/ratingsApi'
 import type { PersonalRating, RatingOperation } from '../types/rating.types'
 import { refreshRecommendations } from '../../recommendations/recommendations'
+import { refreshActivity } from '../../activity/hooks/activityCache'
 
 export const ratingKeys = {
   statistics: (id: number) => ['movies', 'ratings', id] as const,
@@ -23,6 +24,7 @@ const isCurrent = (client: QueryClient, owner: number) => {
 
 export async function synchronizeRating(client: QueryClient, owner: number, id: number, result: PersonalRating | null): Promise<boolean> {
   if (!isCurrent(client, owner)) return false
+  if (!await refreshActivity(client, () => isCurrent(client, owner), owner)) return false
   await Promise.all([client.cancelQueries({ queryKey: ratingKeys.own(owner, id), exact: true }), client.cancelQueries({ queryKey: ratingKeys.statistics(id), exact: true })])
   if (!isCurrent(client, owner)) return false
   client.setQueryData(ratingKeys.own(owner, id), result)

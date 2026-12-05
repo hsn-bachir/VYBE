@@ -14,6 +14,15 @@ jobs:
     name: Core API Tests
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:8.12.0-alpine
+        ports:
+          - 56380:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=20
       mysql:
         image: mysql:8.0
         env:
@@ -88,11 +97,35 @@ jobs:
           DB_PASSWORD: ci_test_only
           DB_SSLMODE: disable
         run: php artisan test
+      - name: Verify Core with real Redis
+        env:
+          CACHE_STORE: redis
+          CACHE_PREFIX: vybe-ci-core-redis-${{ github.run_attempt }}-
+          DB_CONNECTION: pgsql
+          DB_URL: ''
+          DB_PORT: '5432'
+          DB_DATABASE: vybe_core_test
+          DB_USERNAME: vybe_test
+          DB_PASSWORD: ci_test_only
+          DB_SSLMODE: disable
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: '56380'
+          VYBE_DISPOSABLE_REDIS: '1'
+        run: php artisan test --filter='RedisRuntimeTest|RecommendationsTest|WeatherSuggestionsTest|DiscussionBroadcastingTest|DiscussionRoomsPostgresConcurrencyTest|ReviewSentimentTest'
 
   catalog-tests:
     name: Movie Catalog Tests
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:8.12.0-alpine
+        ports:
+          - 56380:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=20
       mysql:
         image: mysql:8.0
         env:
@@ -168,6 +201,21 @@ jobs:
           DB_PASSWORD: ci_test_only
           DB_SSLMODE: disable
         run: php artisan test
+      - name: Verify Catalog with real Redis
+        env:
+          CACHE_STORE: redis
+          CACHE_PREFIX: vybe-ci-catalog-redis-${{ github.run_attempt }}-
+          DB_CONNECTION: pgsql
+          DB_URL: ''
+          DB_PORT: '5432'
+          DB_DATABASE: vybe_movies_test
+          DB_USERNAME: vybe_test
+          DB_PASSWORD: ci_test_only
+          DB_SSLMODE: disable
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: '56380'
+          VYBE_DISPOSABLE_REDIS: '1'
+        run: php artisan test --filter=RedisRuntimeTest
 
   frontend-checks:
     name: Frontend Checks

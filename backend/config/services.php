@@ -18,6 +18,12 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'azure_language' => [
+        'endpoint' => env('AZURE_LANGUAGE_ENDPOINT'),
+        'key' => env('AZURE_LANGUAGE_KEY'),
+        'api_version' => env('AZURE_LANGUAGE_API_VERSION', '2025-11-01'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

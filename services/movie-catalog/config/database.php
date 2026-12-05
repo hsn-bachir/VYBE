@@ -1,7 +1,36 @@
 <?php
 
-use Illuminate\Support\Str;
+use Illuminate\Support\ConfigurationUrlParser;
 use Pdo\Mysql;
+use Pdo\Pgsql;
+
+$pgsqlOptions = extension_loaded('pdo_pgsql') && ! env('DB_PGSQL_USE_NAMED_PREPARES', false)
+    // Laravel prepares each statement for one execution. Keep driver-bound
+    // parameters while avoiding a separate prepare and deallocation over the network.
+    ? [(defined(Pgsql::class.'::ATTR_DISABLE_PREPARES') ? Pgsql::ATTR_DISABLE_PREPARES : PDO::PGSQL_ATTR_DISABLE_PREPARES) => true]
+    : [];
+
+$redisEndpoint = (new ConfigurationUrlParser)->parseConfiguration([
+    'url' => env('REDIS_URL'),
+    'host' => env('REDIS_HOST', '127.0.0.1'),
+    'port' => (int) env('REDIS_PORT', 56379),
+    'username' => env('REDIS_USERNAME'),
+    'password' => env('REDIS_PASSWORD'),
+]);
+
+// A URL can supply endpoint credentials and transport. Logical DB allocation
+// belongs to VYBE and cannot be overridden by a URL path or query string.
+$redisConnection = static fn (int $database): array => [
+    'host' => trim((string) $redisEndpoint['host'], '[]'),
+    'port' => (int) $redisEndpoint['port'],
+    'username' => $redisEndpoint['username'],
+    'password' => $redisEndpoint['password'],
+    'scheme' => ($redisEndpoint['driver'] ?? 'tcp') === 'tls' ? 'tls' : 'tcp',
+    'database' => $database,
+    'timeout' => 1.0,
+    'read_write_timeout' => 2.0,
+    'command_retries' => 0,
+];
 
 return [
 
@@ -97,6 +126,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => $pgsqlOptions,
         ],
 
         'sqlsrv' => [
@@ -144,41 +174,11 @@ return [
     */
 
     'redis' => [
-
-        'client' => env('REDIS_CLIENT', 'phpredis'),
-
-        'options' => [
-            'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-database-'),
-            'persistent' => env('REDIS_PERSISTENT', false),
-        ],
-
-        'default' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
-            'max_retries' => env('REDIS_MAX_RETRIES', 3),
-            'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
-            'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
-            'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
-        ],
-
-        'cache' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_CACHE_DB', '1'),
-            'max_retries' => env('REDIS_MAX_RETRIES', 3),
-            'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
-            'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
-            'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
-        ],
-
+        'client' => env('REDIS_CLIENT', 'predis'),
+        'options' => ['prefix' => 'vybe-catalog:'],
+        'default' => $redisConnection(5),
+        'cache' => $redisConnection(4),
+        'coordination' => $redisConnection(5),
     ],
 
 ];

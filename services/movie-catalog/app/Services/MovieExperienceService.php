@@ -51,14 +51,22 @@ class MovieExperienceService
             return ['data' => $cached['data'], 'meta' => ['stale' => false]];
         }
         $cooldown = 'catalog:experience:cooldown:'.$id;
+        $coordination = Cache::store(config('cache.coordination'));
         $lock = Cache::lock('catalog:detail:lock:'.$id, 2 * config('catalog.request_timeout_seconds') + 10);
-        if (Cache::has($cooldown) || ! $lock->get()) {
+        if ($coordination->has($cooldown) || ! $lock->get()) {
             return $this->fallback($cached);
         }
         try {
+            $cached = Cache::get('catalog:experience:v1:'.$id);
+            if ($cached && $cached['fetched_at'] > now()->timestamp - config('catalog.metadata_ttl_seconds')) {
+                return ['data' => $cached['data'], 'meta' => ['stale' => false]];
+            }
+            if ($coordination->has($cooldown)) {
+                return $this->fallback($cached);
+            }
             $raw = $this->client->details($id);
             $values = $this->movies->normalize($raw, true);
-            if ($values['tmdb_id'] !== $id) {
+            if ($values['tmdb_id'] !== $id || ! $lock->isOwnedByCurrentProcess()) {
                 throw new UpstreamUnavailable;
             }
             $data = $this->capture($raw, $id);
@@ -68,7 +76,7 @@ class MovieExperienceService
 
             return ['data' => $data, 'meta' => ['stale' => false]];
         } catch (UpstreamUnavailable) {
-            Cache::put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
+            $coordination->put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
 
             return $this->fallback($cached);
         } finally {

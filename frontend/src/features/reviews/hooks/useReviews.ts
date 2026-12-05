@@ -5,6 +5,8 @@ import type { User } from '../../auth/types/auth.types'
 import { changeReview, personalReview, reviewsPage, reviewStatus } from '../api/reviewsApi'
 import type { Review, ReviewOperation } from '../types/review.types'
 import { profileKey } from '../../profile/hooks/profileKeys'
+import { refreshActivity } from '../../activity/hooks/activityCache'
+import { refreshPublicReviews } from '../../reviews/hooks/publicProfileReviewCache'
 
 export const reviewKeys = {
   lists: (movie: number) => ['movies', 'reviews', movie] as const,
@@ -20,11 +22,15 @@ const isCurrent = (client: QueryClient, owner: number) => { const user = client.
 
 export async function synchronizeReview(client: QueryClient, owner: number, movie: number, result: Review | null): Promise<boolean> {
   if (!isCurrent(client, owner)) return false
+  if (!await refreshActivity(client, () => isCurrent(client, owner), owner)) return false
+  if (!await refreshPublicReviews(client, () => isCurrent(client, owner), owner)) return false
   await Promise.all([client.cancelQueries({ queryKey: reviewKeys.own(owner, movie), exact: true }), client.cancelQueries({ queryKey: reviewKeys.lists(movie) })])
   if (!isCurrent(client, owner)) return false
   client.setQueryData(reviewKeys.own(owner, movie), result)
   void client.invalidateQueries({ queryKey: reviewKeys.own(owner, movie), exact: true })
   void client.invalidateQueries({ queryKey: reviewKeys.lists(movie) })
+  void client.invalidateQueries({ queryKey: ['me', owner, movie, 'sentiment'] })
+  void client.invalidateQueries({ queryKey: ['movies', movie, 'sentiment'] })
   void client.invalidateQueries({ queryKey: profileKey(owner), exact: true })
   return isCurrent(client, owner)
 }

@@ -63,7 +63,7 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'vybe-session-user',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

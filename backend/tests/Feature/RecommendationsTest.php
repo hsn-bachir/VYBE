@@ -6,20 +6,22 @@ use App\Models\User;
 use App\Services\Recommendations\PreferenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class RecommendationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function feature(int $id): array
+    private function feature(int $id, array $sources = []): array
     {
         return ['movie' => ['tmdb_id' => $id, 'title' => 'Fixture '.$id, 'overview' => null, 'poster_path' => '/poster.jpg', 'backdrop_path' => null, 'release_date' => '2020-01-01', 'tmdb_rating' => 8.0, 'tmdb_vote_count' => 500],
             'genres' => [['id' => 18, 'name' => 'Drama']], 'actors' => [['id' => 10, 'name' => 'Actor']], 'writers' => [['id' => 11, 'name' => 'Writer']], 'directors' => [['id' => 12, 'name' => 'Director']],
-            'sources' => [['kind' => 'similar', 'id' => 1], ['kind' => 'similar', 'id' => 3]]];
+            'sources' => $sources];
     }
 
     protected function setUp(): void
@@ -30,7 +32,7 @@ class RecommendationsTest extends TestCase
         Http::fake(function ($request) {
             $ids = $request['reference_ids'] ?? range(1, 60);
 
-            return Http::response(['data' => array_map($this->feature(...), $ids), 'meta' => ['partial' => false]]);
+            return Http::response(['data' => array_map(fn ($id) => $this->feature($id, $request['sources'] ?? []), $ids), 'meta' => ['partial' => false]]);
         });
     }
 
@@ -46,11 +48,17 @@ class RecommendationsTest extends TestCase
         $this->actingAs($user)->getJson($url)->assertForbidden();
     }
 
-    public function test_all_exclusions_cache_revision_signals_and_cross_user_isolation(): void
+    public static function lovedReferenceOrders(): array
+    {
+        return ['first film strongest' => [5, 4], 'second film strongest' => [4, 5]];
+    }
+
+    #[DataProvider('lovedReferenceOrders')]
+    public function test_all_exclusions_cache_revision_signals_and_cross_user_isolation(int $firstRating, int $secondRating): void
     {
         $user = User::factory()->create();
-        $user->movieRatings()->create(['tmdb_id' => 1, 'rating' => 5]);
-        $user->movieRatings()->create(['tmdb_id' => 2, 'rating' => 4]);
+        $user->movieRatings()->create(['tmdb_id' => 1, 'rating' => $firstRating]);
+        $user->movieRatings()->create(['tmdb_id' => 2, 'rating' => $secondRating]);
         $user->watchlistEntries()->create(['tmdb_id' => 3]);
         $user->watchedMovies()->create(['tmdb_id' => 4, 'watched_at' => now()]);
         $collection = $user->collections()->create(['name' => 'Test']);
@@ -58,11 +66,24 @@ class RecommendationsTest extends TestCase
         $favorite = $user->collections()->where('system_key', 'favorites')->firstOrFail();
         $favorite->movies()->create(['tmdb_id' => 6]);
         $user->movieRatings()->create(['tmdb_id' => 6, 'rating' => 1]);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
         $activity = app(PreferenceService::class)->activity($user);
+        $this->assertCount(1, DB::getQueryLog());
+        DB::disableQueryLog();
+        $this->assertSame(hash('sha256', json_encode([
+            [1 => $firstRating, 2 => $secondRating, 6 => 1], [3], [4],
+            [['tmdb_id' => 5, 'system_key' => null], ['tmdb_id' => 6, 'system_key' => 'favorites']],
+        ])), $activity['revision']);
         $this->assertEquals(-1, $activity['signals'][6]);
         $this->assertArrayNotHasKey(5, $activity['signals']);
         $first = $this->actingAs($user)->getJson('/api/v1/me/recommendations')->assertOk()->assertJsonPath('meta.personalized', true);
         $this->assertCount(6, $first->json('data.sections'));
+        // Opposite signal orders exercise both rotating references without changing the clock.
+        $loved = array_values(array_filter($first->json('data.sections'), fn ($section) => $section['id'] === 'loved'));
+        $this->assertCount(1, $loved);
+        Http::assertSent(fn ($request) => count(array_filter($request['sources'] ?? [], fn ($source) => $source['kind'] === 'similar' && in_array($source['id'], [1, 2], true)
+            && $loved[0]['title'] === 'Because You Loved Fixture '.$source['id'])) === 1);
         foreach ($first->json('data.sections') as $section) {
             $this->assertEmpty(array_intersect(range(1, 6), array_column($section['movies'], 'tmdb_id')));
         }
@@ -91,17 +112,43 @@ class RecommendationsTest extends TestCase
         $this->actingAs($user);
         DB::enableQueryLog();
         $start = hrtime(true);
-        $this->getJson('/api/v1/me/recommendations')->assertOk();
+        $coldResponse = $this->getJson('/api/v1/me/recommendations')->assertOk();
         $cold = (hrtime(true) - $start) / 1e6;
         $coldQueries = count(DB::getQueryLog());
+        $revision = app(PreferenceService::class)->activity($user)['revision'];
+        Cache::forget('recommendations:v1:'.$user->id.':'.$revision.':preferences');
         DB::flushQueryLog();
         $start = hrtime(true);
-        $this->getJson('/api/v1/me/recommendations')->assertOk();
+        $this->getJson('/api/v1/me/recommendations')->assertOk()->assertExactJson($coldResponse->json());
+        Http::assertSentCount(2);
         $warm = (hrtime(true) - $start) / 1e6;
         $warmQueries = count(DB::getQueryLog());
         $this->assertLessThanOrEqual(12, $warmQueries);
         fwrite(STDOUT, sprintf("\nFYP fake-HTTP SQLite benchmark: cold %.2fms/%d SQL; warm %.2fms/%d SQL\n", $cold, $coldQueries, $warm, $warmQueries));
         fwrite(STDOUT, json_encode($stages)."\n");
+    }
+
+    public function test_final_candidate_check_observes_saves_during_catalog_fetch(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $other->watchlistEntries()->create(['tmdb_id' => 2]);
+        $collection = $user->collections()->create(['name' => 'New saves']);
+        Http::swap(new Factory);
+        Http::preventStrayRequests();
+        Http::fake(function ($request) use ($collection) {
+            if (isset($request['reference_ids'])) {
+                return Http::response(['data' => [], 'meta' => ['partial' => false]]);
+            }
+            $collection->movies()->create(['tmdb_id' => 1]);
+
+            return Http::response(['data' => [$this->feature(1), $this->feature(2)], 'meta' => ['partial' => false]]);
+        });
+
+        $this->actingAs($user)->getJson('/api/v1/me/recommendations')->assertOk()
+            ->assertJsonCount(1, 'data.sections.0.movies')
+            ->assertJsonPath('data.sections.0.movies.0.tmdb_id', 2);
+        Http::assertSentCount(2);
     }
 
     public function test_provider_failure_is_bounded_and_safe(): void

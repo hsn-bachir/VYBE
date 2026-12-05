@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/useAuth'
-import { LibraryHeader } from '../../library/components/LibraryHeader'
 import { useLibraryAccessError } from '../../library/hooks/useLibrary'
 import { MoviePagination } from '../../movies/components/MoviePagination'
 import { MovieState } from '../../movies/components/MovieState'
@@ -34,13 +33,12 @@ function CollectionsContent({ owner }: { owner: number }) {
   const result = useQuery({ ...collectionsOptions(owner, page), enabled: owner > 0 && valid })
   useLibraryAccessError(result.error, owner)
   return <section className="personal-library collections-page">
-    <LibraryHeader />
     <div className="section-heading collection-section-heading"><div><h2 ref={heading} tabIndex={-1}>Your collections<span className="accent-period">.</span></h2><p>Organize the movies you love, your way.</p></div><Button className="primary" onClick={() => setEditor('new')}>＋ New collection</Button></div>
     {!valid ? <MovieState title="That page is out of frame."><Link to="/library/collections">Go to the first page</Link></MovieState>
       : result.isPending ? <ul className="collection-grid" aria-label="Loading collections">{[1, 2, 3].map(i => <CollectionCardSkeleton key={i} />)}</ul>
         : result.isError ? <MovieState title="Your collections are taking an intermission." retry={() => void result.refetch()}>{collectionError(result.error)}</MovieState>
           : <>
-            {result.data.data.length === 0 ? <MovieState title={page > 1 ? 'No collections on this page.' : 'Make room for your favorites.'}>{page > 1 ? <Link to="/library/collections">Go to the first page</Link> : <>Group films by mood, genre, or the people you watch with. Every collection is private. <Button className="primary" onClick={() => setEditor('new')}>Create your first collection</Button></>}</MovieState>
+            {result.data.data.length === 0 ? <MovieState compact title={page > 1 ? 'No collections on this page.' : 'Make room for your favorites.'}>{page > 1 ? <Link to="/library/collections">Go to the first page</Link> : <>Group films by mood, genre, or the people you watch with. New collections start private. <Button className="primary" onClick={() => setEditor('new')}>Create your first collection</Button></>}</MovieState>
               : <ul className="collection-grid">{result.data.data.map(c => <CollectionCard key={c.id} collection={c} onEdit={c.system_key ? undefined : () => setEditor(c)} onDelete={c.system_key ? undefined : () => setDeleting(c)} />)}</ul>}
             <MoviePagination page={page} totalPages={result.data.meta.total_pages} />
           </>}

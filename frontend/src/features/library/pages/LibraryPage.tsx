@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { LibraryHeader } from '../components/LibraryHeader'
 import { Button } from '../../../components/ui/Button'
 import { useAuth } from '../../auth/hooks/useAuth'
 import { MovieCard } from '../../movies/components/MovieCard'
@@ -37,14 +36,13 @@ export default function LibraryPage({ kind }: { kind: LibraryKind }) {
   useLibraryAccessError(result.error, userId)
   const title = kind === 'watchlist' ? 'Watchlist' : 'Watched'
   return <section className="personal-library">
-    <LibraryHeader />
     <div className="section-heading"><h2 ref={heading} tabIndex={-1}>{title}</h2>{result.data && <p>{result.data.meta.total_results} {result.data.meta.total_results === 1 ? 'film' : 'films'}</p>}</div>
     {!validPage ? <MovieState title="That page is out of frame."><Link to={`/library/${kind}`}>Go to the first page</Link></MovieState>
       : result.isPending ? <MovieGridSkeleton count={6} />
         : result.isError ? <MovieState title="Your library is taking an intermission." retry={() => void result.refetch()}>{libraryError(result.error)}</MovieState>
           : <>
             {result.data.meta.metadata_unavailable && <p className="library-notice" role="status">Movie information is temporarily unavailable. Your saved films are safe, and you can still remove them. <button onClick={() => void result.refetch()} disabled={result.isFetching}>Retry movie information</button></p>}
-            {result.data.data.length === 0 ? <MovieState title={page > 1 ? 'No films on this page.' : kind === 'watchlist' ? 'Your next great film starts here.' : 'Every film leaves a little something.'}>{page > 1 ? <Link to={`/library/${kind}`}>Go to the first page</Link> : <>{kind === 'watchlist' ? 'Save films you want to see.' : 'Mark a movie as watched to begin your film diary.'} <Link to="/discover">Discover movies</Link></>}</MovieState>
+            {result.data.data.length === 0 ? <MovieState compact title={page > 1 ? 'No films on this page.' : kind === 'watchlist' ? 'Your next great film starts here.' : 'Every film leaves a little something.'}>{page > 1 ? <Link to={`/library/${kind}`}>Go to the first page</Link> : <>{kind === 'watchlist' ? 'Save films you want to see.' : 'Mark a movie as watched to begin your film diary.'} <Link to="/discover">Discover movies</Link></>}</MovieState>
               : <ul className="movie-grid library-grid">{result.data.data.map(entry => <LibraryItem key={`${userId}:${kind}:${entry.tmdb_id}`} userId={userId} kind={kind} entry={entry} onRemoved={() => {
                 setFeedback(`Removed from ${title}.`)
                 heading.current?.focus({ preventScroll: true })

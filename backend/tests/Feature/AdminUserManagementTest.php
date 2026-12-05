@@ -210,4 +210,40 @@ class AdminUserManagementTest extends TestCase
         $admin->delete();
         $this->assertDatabaseHas('administrative_actions', ['actor_id' => null, 'action' => 'user.role_changed', 'target_id' => $target->id]);
     }
+
+    public function test_elevated_roles_require_password_reason_and_live_authority(): void
+    {
+        $admin = $this->administrator();
+        $target = User::factory()->create();
+        $path = "/api/v1/admin/users/{$target->id}/role";
+        $this->actingAs($admin, 'web');
+        $this->putJson($path, ['role' => 'admin'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->putJson($path, ['role' => 'admin', 'reason' => 'Coverage'])->assertUnprocessable()
+            ->assertJsonValidationErrors('admin_current_password');
+        $this->putJson($path, ['role' => 'admin', 'reason' => 'Coverage', 'admin_current_password' => 'wrong'])
+            ->assertUnprocessable()->assertJsonValidationErrors('admin_current_password');
+        $this->assertDatabaseCount('administrative_actions', 0);
+
+        $this->putJson($path, ['role' => 'admin', 'reason' => 'Coverage', 'admin_current_password' => 'password'])
+            ->assertOk()->assertJsonPath('data.role', 'admin');
+        $version = $target->fresh()->password_session_version;
+        $this->assertNotNull($version);
+        $this->putJson($path, ['role' => 'admin'])->assertOk();
+        $this->assertSame($version, $target->fresh()->password_session_version);
+        $this->assertDatabaseCount('administrative_actions', 1);
+
+        $this->putJson($path, ['role' => 'moderator', 'reason' => 'Return to moderation'])
+            ->assertUnprocessable()->assertJsonValidationErrors('admin_current_password');
+        $this->putJson($path, ['role' => 'moderator', 'reason' => 'Return to moderation', 'admin_current_password' => 'password'])
+            ->assertOk()->assertJsonPath('data.role', 'moderator');
+        $this->assertNotSame($version, $target->fresh()->password_session_version);
+        $this->assertDatabaseHas('administrative_actions', ['action' => 'user.role_changed', 'target_id' => $target->id, 'reason' => 'Return to moderation']);
+        $this->putJson("/api/v1/admin/users/{$admin->id}/role", ['role' => 'user', 'reason' => 'Self grant', 'admin_current_password' => 'password'])
+            ->assertConflict();
+        Auth::forgetGuards();
+        $this->actingAs($target->fresh(), 'web')
+            ->withSession(['password_session_version' => $target->fresh()->password_session_version])
+            ->putJson($path, ['role' => 'admin', 'reason' => 'Coverage', 'admin_current_password' => 'password'])
+            ->assertForbidden();
+    }
 }

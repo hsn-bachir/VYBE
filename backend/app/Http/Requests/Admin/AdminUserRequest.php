@@ -61,8 +61,13 @@ class AdminUserRequest extends FormRequest
             ];
         }
         if ($this->isMethod('PUT')) {
+            $roleChange = str_ends_with($this->path(), '/role');
+            $firebase = config('firebase_auth.mode') === 'firebase';
+
             return $id + [
-                'role' => str_ends_with($this->path(), '/role') ? ['required', Rule::in([User::ROLE_USER, User::ROLE_MODERATOR])] : ['prohibited'],
+                'role' => $roleChange ? ['required', Rule::in([User::ROLE_USER, User::ROLE_MODERATOR, User::ROLE_ADMIN])] : ['prohibited'],
+                'admin_id_token' => $roleChange && $firebase ? ['sometimes', 'required', 'string', 'max:8192'] : ['prohibited'],
+                'admin_current_password' => $roleChange && ! $firebase ? ['sometimes', 'required', 'string', 'max:1024'] : ['prohibited'],
                 'account_status' => str_ends_with($this->path(), '/status') ? ['required', Rule::in([User::STATUS_ACTIVE, User::STATUS_RESTRICTED, User::STATUS_BANNED, User::STATUS_DEACTIVATED])] : ['prohibited'],
                 'reason' => ['nullable', Rule::requiredIf(str_ends_with($this->path(), '/status') && $this->input('account_status') !== User::STATUS_ACTIVE), 'string', 'min:1', 'max:1000'],
             ];
@@ -75,7 +80,8 @@ class AdminUserRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $allowed = $this->isMethod('GET') ? ($this->route('id') === null ? ['page', 'per_page', 'q', 'role', 'account_status'] : [])
-                : ($this->isMethod('PATCH') ? ['username', 'email', 'admin_id_token'] : (str_ends_with($this->path(), '/role') ? ['role', 'reason'] : ['account_status', 'reason']));
+                : ($this->isMethod('PATCH') ? ['username', 'email', 'admin_id_token'] : (str_ends_with($this->path(), '/role')
+                    ? ['role', 'reason', 'admin_id_token', 'admin_current_password'] : ['account_status', 'reason']));
             foreach (array_diff(array_keys($this->query->all()), $this->isMethod('GET') ? $allowed : []) as $key) {
                 $validator->errors()->add($key, 'This query field is not allowed.');
             }

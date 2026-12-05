@@ -25,7 +25,7 @@
 @media (max-width: 899px) { .discovery-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) {
   .discovery-categories { gap: .3rem; }
-  .discovery-categories a { padding: .65rem .75rem; font-size: .75rem; }
+  .discovery-categories a { padding: .65rem .55rem; font-size: .75rem; }
   .discovery-toolbar > label { flex: 1; }
   .discovery-toolbar select { min-width: 0; }
   .discovery-toolbar > .text-link { margin-left: 0; }
@@ -33,7 +33,6 @@
   .discovery-filter-panel summary span { display: block; margin: .5rem 0 0; }
   .discovery-fields { grid-template-columns: minmax(0, 1fr); }
 }
-.discover-page::before { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -3rem 0 auto; height: 520px; background: radial-gradient(ellipse at 65% 20%, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 65%); }
 .discover-intro { padding: 2.5rem 0 .5rem; }
 .discover-copy { max-width: 840px; }
 .discover-copy .eyebrow { letter-spacing: .24em; font-size: .65rem; margin: 0 0 1.3rem; }
@@ -69,10 +68,13 @@
   .spotlight-card__light, .spotlight-card__edge, .spotlight-card__grain { display: none; }
 }
 .discover-intro { padding-top: 1.25rem; }
+.discover-heading { margin-block: .4rem 1rem; }
+.discover-page .discover-intro { padding-top: 0; }
+.discover-page .discover-search-panel { margin-top: 0; }
 .discover-copy h1 { font-size: clamp(2.5rem, 4.5vw, 4.25rem); margin-bottom: .65rem; }
 .discover-copy .eyebrow { margin-bottom: .8rem; }
 .spotlight-card.discover-search-panel { margin-top: 1.25rem; padding: 1rem 1.3rem; }
-.discovery-categories { margin-top: 1.5rem; padding-bottom: .7rem; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; }
+.discovery-categories { margin-top: 1.5rem; padding-bottom: .7rem; justify-content: flex-start; }
 .discovery-categories a { white-space: nowrap; flex: none; }
 .discover-results { margin-top: 1.5rem; }
 .discover-results-heading { margin-bottom: .85rem; }
@@ -110,3 +112,15 @@
 .discovery-active { margin: .75rem 0 1rem; }
 @media (max-width: 899px) { .discovery-filter-groups { grid-template-columns: 1fr; gap: 1rem; } .discovery-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) { .discovery-categories { margin-top: 1rem; } .discovery-filter-content { padding: 1rem; } .discovery-sort select { min-width: 0 !important; width: 170px !important; } .discovery-filter-groups { grid-template-columns: 1fr; } .discovery-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .discovery-filter-panel summary .filter-count { display: inline-grid; } }
+
+/* The three tabs share the same parent hero and search-panel dimensions. */
+.discover-hub .discover-intro { padding-top: 0; }
+.discover-hub .spotlight-card.discover-search-panel { margin-top: 0; width: 100%; box-sizing: border-box; }
+.discover-search-panel.location-picker .location-search { margin-top: 1rem; }
+.discover-search-panel.location-picker .location-search input { background: color-mix(in srgb, var(--color-background) 70%, transparent); }
+.discover-hub .nearby-cinemas-page { padding-top: 0; }
+.discover-hub .discover-location-preview { margin-top: 0; }
+@media (max-width: 599px) {
+  .discover-search-panel.location-picker .location-search .field { flex-basis: 100%; }
+  .discover-search-panel.location-picker .location-search > .button { flex: 1 1 auto; }
+}

@@ -1,0 +1,14 @@
+.app-header .discovery-nav a { white-space: nowrap; }
+@media (min-width: 900px) {
+  .app-header .discovery-nav { order: initial; width: auto; margin-inline: auto; align-self: stretch; }
+  .app-header { flex-wrap: nowrap; }
+}
+@media (max-width: 899px) {
+  .app-header .discovery-nav {
+    order: 3; width: 100%; margin: 0; justify-content: center; align-self: auto;
+    gap: clamp(.75rem, 3.8vw, 1.75rem); overflow-x: auto;
+  }
+}
+@media (max-width: 599px) {
+  .app-header .discovery-nav a { font-size: .75rem; }
+}

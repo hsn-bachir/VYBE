@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { errorDetails } from '../../../lib/api/client'
 import { firebaseAuth } from '../api/firebaseClient'
 import { completeSocialRegistration } from '../api/firebaseSocial'
 import { storeAuthenticatedUser } from '../hooks/useAuth'
+import { postAuthPath } from '../guards/access'
 
 export function SocialUsernamePage() {
   const [hasIdentity] = useState(() => { try { return Boolean(firebaseAuth().currentUser) } catch { return false } })
@@ -15,6 +16,7 @@ export function SocialUsernamePage() {
   const [failure, setFailure] = useState('')
   const [field, setField] = useState('')
   const navigate = useNavigate()
+  const location = useLocation()
   const query = useQueryClient()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -29,7 +31,7 @@ export function SocialUsernamePage() {
     try {
       const user = await completeSocialRegistration(normalized)
       await storeAuthenticatedUser(query, user)
-      navigate(user.email_verified_at ? '/' : '/verify-email', { replace: true })
+      navigate(user.email_verified_at ? postAuthPath(location.state?.from) : '/verify-email', { replace: true })
     } catch (error) {
       const details = errorDetails(error)
       setField(details.fields.username?.[0] ?? '')

@@ -1,0 +1,29 @@
+.notification-bell { position: relative; flex: 0 0 auto; }
+.notification-system-icon { display: grid; place-items: center; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; color: var(--color-primary); background: var(--color-surface); }
+.notification-system-icon svg { width: 1.5rem; height: 1.5rem; }
+.notification-pagination [aria-current=page] { border-color: var(--color-primary); color: var(--color-primary); }
+.notification-trigger { position: relative; width: 44px; height: 44px; padding: .65rem; display: grid; place-items: center; }
+.notification-trigger svg { width: 22px; height: 22px; }
+.notification-badge { position: absolute; top: 0; right: -.1rem; min-width: 1.2rem; padding: .1rem .25rem; border-radius: 999px; background: var(--color-primary); color: var(--color-foreground); font-size: .65rem; line-height: 1rem; font-weight: 700; text-align: center; }
+.notification-panel { position: absolute; top: calc(100% + .75rem); right: 0; width: min(26rem, calc(100vw - 2rem)); max-height: min(75dvh, 40rem); overflow-y: auto; border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-surface); box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); padding: 1.25rem; z-index: 80; }
+.notification-panel h2 { margin: 0; font-size: 1.25rem; }
+.notification-toolbar { display: flex; justify-content: flex-end; margin-block: .75rem; }
+.notification-list { list-style: none; margin: 0; padding: 0; }
+.notification-row { display: flex; gap: .75rem; align-items: flex-start; padding-block: 1rem; border-bottom: 1px solid var(--color-border); }
+.notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notification-copy p { margin: 0 0 .35rem; }
+.notification-copy a { font-weight: 600; }
+.notification-copy time, .notification-read-label { font-size: .75rem; color: var(--color-muted); }
+.notification-read-label { margin-inline-start: .6rem; }
+.notification-row.is-unread .notification-read-label { color: var(--color-primary); font-weight: 600; }
+.notification-row .button { flex: 0 0 auto; font-size: .75rem; padding: .4rem; }
+.notification-state { padding-block: 1.5rem; }
+.notification-view-all { display: inline-block; margin-top: 1rem; }
+.notification-feedback { color: var(--color-primary); }
+.notification-pagination { display: flex; gap: 1rem; margin-block: 1rem; }
+.notifications-page { padding-block: 2rem; }
+@media (max-width: 767px) {
+  .notification-panel { position: fixed; inset-inline: 1rem; top: 5rem; width: auto; max-height: min(75dvh, calc(100dvh - 6rem)); }
+  .notification-row { flex-wrap: wrap; }
+  .notification-row > .button { margin-inline-start: 3rem; }
+}

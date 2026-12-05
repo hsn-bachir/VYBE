@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api/client'
 import type { MovieSummary } from '../movies/types/movie.types'
+import { refreshWeatherSuggestions } from './weather'
 
 export interface RecommendationFeed {
   data: { sections: { id: string; title: string; explanation: string | null; movies: MovieSummary[] }[] }
@@ -13,6 +14,7 @@ export const recommendationOptions = (owner: number) => queryOptions({
   queryFn: async ({ signal }) => (await api.get<RecommendationFeed>('/api/v1/me/recommendations', { signal, timeout: 30_000 })).data,
 })
 export async function refreshRecommendations(client: QueryClient, owner: number, exclude?: number) {
+  await refreshWeatherSuggestions(client, owner, exclude)
   const queryKey = recommendationKey(owner)
   if (!client.getQueryState(queryKey)) return
   await client.cancelQueries({ queryKey })

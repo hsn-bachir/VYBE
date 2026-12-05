@@ -1,7 +1,7 @@
 ﻿import { useCallback, useLayoutEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AnimatedContent from '../../../components/react-bits/AnimatedContent'
-import SpotlightCard from '../../../components/react-bits/SpotlightCard'
+import { DiscoverSearchPanel } from '../components/DiscoverSearchPanel'
 import { movieError } from '../api/moviesApi'
 import { MovieGrid, MovieGridSkeleton } from '../components/MovieGrid'
 import { Button } from '../../../components/ui/Button'
@@ -36,14 +36,12 @@ export function DiscoverPage() {
     previous.current = { query, page }
   }, [query, page, reduced])
   const onSearch = useCallback((value: string) => setParams(value ? { query: value } : {}), [setParams])
-  return <div className="discover-page">
-    <section className="discover-intro" aria-labelledby="discover-title">
-      <AnimatedContent className="discover-copy"><p className="eyebrow">Explore the unexpected</p><h1 id="discover-title">Find your next<br /><span>obsession.</span></h1><p>Every great movie starts with curiosity.</p></AnimatedContent>
-      <SpotlightCard className="discover-search-panel" spotlightColor="var(--color-primary)" style={{ '--spotlight-card-surface': 'var(--color-surface)', '--spotlight-card-border': 'var(--color-border)', '--spotlight-card-shadow': 'none' } as React.CSSProperties}>
-        <div className="search-panel-caption"><span>THE NEXT FRAME</span><span>Movie search</span></div>
+  return <div className="discover-movies">
+    <section className="discover-intro" aria-label="Search movies">
+      <DiscoverSearchPanel caption="THE NEXT FRAME" label="Movie search">
         <MovieSearch query={query} onSearch={onSearch} busy={search.isFetching} />
         <p id="search-hint" className="search-hint">Search by movie title · Up to 200 characters</p>
-      </SpotlightCard>
+      </DiscoverSearchPanel>
     </section>
     {query ? <p className="discovery-mode-note">Title search · Browse filters do not apply to search results. <Link className="text-link" to="/discover">Browse movies instead ↗</Link></p> : <DiscoveryCategories filters={filters} />}
     <section ref={results} tabIndex={-1} className="movie-section search-results discover-results" aria-label="Movie search results">

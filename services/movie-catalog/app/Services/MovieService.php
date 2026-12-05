@@ -81,6 +81,13 @@ class MovieService
         return $this->cachedListing($key, $page, fn () => $query === null ? $this->client->popular($page) : $this->client->search($query, $page));
     }
 
+    public function contributor(string $name, string $role): array
+    {
+        $key = 'catalog:contributor:v2:'.hash('sha256', $role.':'.mb_strtolower($name));
+
+        return $this->cachedListing($key, 1, fn () => $this->client->contributorMovies($name, $role));
+    }
+
     public function discover(array $filters): array
     {
         if ($filters['category'] === 'trending') {
@@ -223,7 +230,8 @@ class MovieService
             return [$movie, false];
         }
         $cooldown = 'catalog:detail:cooldown:'.$id;
-        if (Cache::has($cooldown)) {
+        $coordination = Cache::store(config('cache.coordination'));
+        if ($coordination->has($cooldown)) {
             abort_if($force, 409, 'Refresh cooldown is active. Try again shortly.');
 
             return $this->fallback($movie);
@@ -237,11 +245,13 @@ class MovieService
         }
         try {
             $movie = Movie::where('tmdb_id', $id)->first();
-            if ($force && Cache::has($cooldown)) {
-                abort(409, 'Refresh cooldown is active. Try again shortly.');
-            }
             if (! $force && $this->fresh($movie)) {
                 return [$movie, false];
+            }
+            if ($coordination->has($cooldown)) {
+                abort_if($force, 409, 'Refresh cooldown is active. Try again shortly.');
+
+                return $this->fallback($movie);
             }
             try {
                 $raw = $this->client->details($id);
@@ -251,23 +261,26 @@ class MovieService
                 }
             } catch (MovieNotFound $error) {
                 if ($force) {
-                    Cache::put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
+                    $coordination->put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
                 }
                 throw $error;
             } catch (UpstreamUnavailable) {
-                Cache::put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
+                $coordination->put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
                 if ($force) {
                     throw new UpstreamUnavailable;
                 }
 
                 return $this->fallback($movie);
             }
+            if (! $lock->isOwnedByCurrentProcess()) {
+                throw new UpstreamUnavailable;
+            }
             $values['genres'] = json_encode($values['genres'], JSON_THROW_ON_ERROR);
+            if ($force) {
+                $coordination->put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
+            }
             $values['metadata_fetched_at'] = now();
             Movie::upsert([$values], ['tmdb_id'], array_diff(array_keys($values), ['tmdb_id']));
-            if ($force) {
-                Cache::put($cooldown, true, config('catalog.refresh_cooldown_seconds'));
-            }
 
             try {
                 $this->experience->capture($raw, $id);
